@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { ListMusic, Play, Plus, Trash2, X } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 
 export function YoutubePlayerCard() {
   const { youtubeTracks, addYoutubeTrack, deleteYoutubeTrack } = useFocus();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [titleInput, setTitleInput] = useState("");
@@ -20,6 +21,18 @@ export function YoutubePlayerCard() {
       setSelectedId(youtubeTracks[0].id);
     }
   }, [youtubeTracks, selectedId]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setModalOpen(false);
+        setShowAdd(false);
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [modalOpen]);
 
   const activeTrack =
     youtubeTracks.find((t) => t.id === selectedId) ?? youtubeTracks[0] ?? null;
@@ -39,106 +52,166 @@ export function YoutubePlayerCard() {
   }
 
   return (
-    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col justify-between gap-2.5">
-      <header className="flex items-center justify-between gap-2">
-        <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-          ÂM NHẠC • YOUTUBE
-        </h2>
-        <button
-          type="button"
-          onClick={() => {
-            setShowAdd((v) => !v);
-            setError(null);
-          }}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
-        >
-          <Plus className="w-3 h-3" />
-          <span>Thêm link</span>
-        </button>
-      </header>
+    <>
+      <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2">
+        <header className="flex items-center justify-between gap-2">
+          <h2 className="font-mono text-[11px] uppercase text-dark-outline truncate">
+            ÂM NHẠC • YOUTUBE
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              setModalOpen(true);
+              setError(null);
+            }}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors shrink-0"
+          >
+            <ListMusic className="w-3 h-3" />
+            <span>Danh sách</span>
+          </button>
+        </header>
 
-      {/* Direct YouTube Embed */}
-      <div className="relative rounded overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest aspect-video max-h-40 w-full">
-        {activeTrack ? (
-          <iframe
-            key={activeTrack.video_id}
-            src={`https://www.youtube.com/embed/${activeTrack.video_id}?rel=0`}
-            title={activeTrack.title}
-            className="w-full h-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-xs text-dark-outline">
-            Chưa có video YouTube nào
-          </div>
-        )}
-      </div>
-
-      {/* Add URL Form */}
-      {showAdd && (
-        <form onSubmit={handleAdd} className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="Dán link YouTube (watch, youtu.be, live)..."
-              className="flex-1 min-w-0 rounded bg-dark-surface-container border border-dark-outline-variant px-2 py-1 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
+        {/* Compact Direct YouTube Embed */}
+        <div className="relative rounded overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest h-32 w-full">
+          {activeTrack ? (
+            <iframe
+              key={activeTrack.video_id}
+              src={`https://www.youtube.com/embed/${activeTrack.video_id}?rel=0`}
+              title={activeTrack.title}
+              className="w-full h-full"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
             />
-            <button
-              type="submit"
-              className="px-2.5 py-1 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary shrink-0"
-            >
-              Thêm
-            </button>
-          </div>
-          <input
-            type="text"
-            value={titleInput}
-            onChange={(e) => setTitleInput(e.target.value)}
-            placeholder="Tên gợi nhớ (tùy chọn)..."
-            className="rounded bg-dark-surface-container border border-dark-outline-variant px-2 py-1 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
-          />
-          {error && <p className="text-[11px] text-red-400">{error}</p>}
-        </form>
-      )}
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-xs text-dark-outline">
+              Chưa có video YouTube nào
+            </div>
+          )}
+        </div>
+      </section>
 
-      {/* Saved Playlist Quick Switcher */}
-      <div className="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-0.5">
-        {youtubeTracks.map((track) => {
-          const isActive = activeTrack?.id === track.id;
-          return (
-            <div
-              key={track.id}
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 border text-[11px] shrink-0 transition-colors ${
-                isActive
-                  ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
-                  : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline"
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => setSelectedId(track.id)}
-                className="truncate max-w-[135px] text-left"
-                title={track.title}
-              >
-                {track.title}
-              </button>
-              {youtubeTracks.length > 1 && (
+      {/* Playlist Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            setModalOpen(false);
+            setShowAdd(false);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 shadow-2xl flex flex-col gap-3 max-h-[85vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-headline text-base font-semibold text-dark-on-surface">
+                  Danh sách nhạc YouTube
+                </h2>
+                <p className="font-mono text-[11px] text-dark-outline">
+                  {youtubeTracks.length} kênh đã lưu
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => deleteYoutubeTrack(track.id)}
-                  aria-label="Xóa kênh nhạc"
-                  className="text-dark-outline hover:text-red-400"
+                  onClick={() => {
+                    setShowAdd((v) => !v);
+                    setError(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary transition-colors"
                 >
-                  <X className="w-3 h-3" />
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm link</span>
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalOpen(false);
+                    setShowAdd(false);
+                  }}
+                  aria-label="Đóng danh sách nhạc"
+                  className="w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-          );
-        })}
-      </div>
-    </section>
+
+            {showAdd && (
+              <form
+                onSubmit={handleAdd}
+                className="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-col gap-2"
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder="Dán link YouTube (watch, youtu.be, live)..."
+                  className="w-full rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    placeholder="Tên gợi nhớ (tùy chọn)..."
+                    className="flex-1 min-w-0 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary shrink-0"
+                  >
+                    Lưu
+                  </button>
+                </div>
+                {error && <p className="text-[11px] text-red-400">{error}</p>}
+              </form>
+            )}
+
+            <div className="flex flex-col gap-1.5 overflow-y-auto custom-scroll pr-0.5">
+              {youtubeTracks.map((track) => {
+                const isActive = activeTrack?.id === track.id;
+                return (
+                  <div
+                    key={track.id}
+                    className={`flex items-center justify-between gap-2 rounded px-3 py-2 border text-xs transition-colors ${
+                      isActive
+                        ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
+                        : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface hover:border-dark-outline"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(track.id);
+                        setModalOpen(false);
+                        setShowAdd(false);
+                      }}
+                      className="inline-flex items-center gap-2 truncate flex-1 text-left"
+                      title={track.title}
+                    >
+                      <Play className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{track.title}</span>
+                    </button>
+                    {youtubeTracks.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => deleteYoutubeTrack(track.id)}
+                        aria-label="Xóa kênh nhạc"
+                        className="p-1 text-dark-outline hover:text-red-400 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

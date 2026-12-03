@@ -80,8 +80,8 @@ export function TasksCard() {
   }
 
   return (
-    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col justify-between gap-3">
-      <div className="flex flex-col gap-3">
+    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col justify-between gap-2">
+      <div className="flex flex-col gap-2 min-h-0">
         <header className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="font-mono text-[11px] uppercase text-dark-outline">
@@ -201,7 +201,7 @@ export function TasksCard() {
         )}
 
         {/* Task List */}
-        <div className="flex flex-col gap-2 max-h-48 overflow-y-auto custom-scroll pr-1">
+        <div className="flex flex-col gap-1.5 max-h-[124px] overflow-y-auto custom-scroll pr-1">
           {tasksForSelectedDate.length === 0 ? (
             <p className="text-xs text-dark-outline py-3 text-center">
               Chưa có nhiệm vụ cho ngày {formatShortDate(selectedDate)}.
@@ -303,15 +303,6 @@ export function TasksCard() {
             })
           )}
         </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 rounded bg-dark-surface-container px-2.5 py-1.5 border border-dark-outline-variant">
-        <span className="font-mono text-[11px] text-success">
-          NÔNG TRẠI ĐẠI-01
-        </span>
-        <span className="text-[11px] text-dark-on-surface-variant">
-          Xong việc: +1 Hạt giống, +1 Gỗ
-        </span>
       </div>
     </section>
   );

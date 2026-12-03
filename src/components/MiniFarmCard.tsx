@@ -409,7 +409,7 @@ export function MiniFarmCard() {
     hud.level < 5 ? UPGRADE_WOOD_COSTS[hud.level] : null;
 
   return (
-    <section className="md:col-span-2 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-2.5 relative">
+    <section className="md:col-span-2 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2 relative">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sprout className="w-4 h-4 text-success" />
@@ -484,15 +484,6 @@ export function MiniFarmCard() {
       {/* 2D Canvas */}
       <div className="relative rounded bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden">
         <canvas ref={canvasRef} className="w-full h-36 block" />
-      </div>
-
-      <div className="flex items-center justify-between gap-2 rounded bg-dark-surface-container px-2.5 py-1.5 border border-dark-outline-variant">
-        <span className="text-xs text-dark-on-surface-variant truncate">
-          {hud.log}
-        </span>
-        <span className="font-mono text-[10px] text-dark-outline shrink-0">
-          Task &amp; Pomodoro nuôi nông trại
-        </span>
       </div>
     </section>
   );
