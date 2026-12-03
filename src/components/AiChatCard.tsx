@@ -309,7 +309,7 @@ export function AiChatCard() {
       : ownerStats.total;
 
   return (
-    <section className="flex-1 min-h-[420px] max-h-[680px] rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-3">
+    <section className="flex-1 min-h-[420px] max-h-[680px] lg:min-h-0 lg:max-h-none rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-3">
       {/* Compact Top Info Strip */}
       <header className="flex items-center justify-between gap-2 pb-2.5 border-b border-dark-outline-variant">
         <div className="flex items-center gap-2 min-w-0">

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getSkyAtmosphere, getTimePhaseLabel } from "@/lib/farm-sky";
+import {
+  getMoonPhase,
+  getMoonPhaseLabel,
+  getSkyAtmosphere,
+  getTimePhaseLabel,
+} from "@/lib/farm-sky";
 
 describe("farm-sky 24h linear atmosphere", () => {
   it("wraps smoothly at 0:00 and 24:00 without jumps", () => {
@@ -95,5 +100,18 @@ describe("farm-sky 24h linear atmosphere", () => {
     expect(getTimePhaseLabel(18.2)).toBe("Hoàng hôn");
     expect(getTimePhaseLabel(19.0)).toBe("Chạng vạng");
     expect(getTimePhaseLabel(22.0)).toBe("Ban đêm");
+  });
+
+  it("computes real-time lunar phases accurately across the synodic month", () => {
+    const refNewMoon = new Date(Date.UTC(2000, 0, 6, 18, 14, 0));
+    expect(getMoonPhase(refNewMoon)).toBeCloseTo(0, 4);
+    expect(getMoonPhaseLabel(0)).toBe("Trăng non");
+
+    const fullMoon = new Date(refNewMoon.getTime() + 14.765294 * 86_400_000);
+    expect(getMoonPhase(fullMoon)).toBeCloseTo(0.5, 3);
+    expect(getMoonPhaseLabel(0.5)).toBe("Trăng tròn");
+
+    expect(getMoonPhaseLabel(0.12)).toBe("Trăng lưỡi liềm");
+    expect(getMoonPhaseLabel(0.25)).toBe("Trăng bán nguyệt");
   });
 });

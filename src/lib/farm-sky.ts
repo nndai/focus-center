@@ -26,6 +26,7 @@ export interface SkyAtmosphere {
   starAlpha: number;
   fireflyAlpha: number;
   warmGlowAlpha: number;
+  moonPhase: number; // 0 = New Moon, 0.5 = Full Moon, 1 = New Moon
   sun: CelestialBody;
   moon: CelestialBody;
 }
@@ -288,11 +289,37 @@ export function getTimePhaseLabel(hourFloat: number): string {
   return "Ban đêm";
 }
 
+const SYNODIC_MONTH_DAYS = 29.530588853;
+const REF_NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
+
+/**
+ * Returns real-time lunar phase in [0, 1):
+ * 0 = New Moon (Trăng non), 0.25 = First Quarter, 0.5 = Full Moon (Trăng tròn), 0.75 = Last Quarter.
+ */
+export function getMoonPhase(now: Date = new Date()): number {
+  const days = (now.getTime() - REF_NEW_MOON_MS) / 86_400_000;
+  const cycle = ((days % SYNODIC_MONTH_DAYS) + SYNODIC_MONTH_DAYS) % SYNODIC_MONTH_DAYS;
+  return cycle / SYNODIC_MONTH_DAYS;
+}
+
+export function getMoonPhaseLabel(phase: number): string {
+  const p = ((phase % 1) + 1) % 1;
+  if (p < 0.04 || p >= 0.96) return "Trăng non";
+  if (p < 0.22) return "Trăng lưỡi liềm";
+  if (p < 0.28) return "Trăng bán nguyệt";
+  if (p < 0.46) return "Trăng khuyết đầu tháng";
+  if (p < 0.54) return "Trăng tròn";
+  if (p < 0.72) return "Trăng khuyết cuối tháng";
+  if (p < 0.78) return "Trăng bán nguyệt";
+  return "Trăng lưỡi liềm";
+}
+
 export function getSkyAtmosphere(
   hourFloat: number,
   isRaining: boolean,
   width = 660,
-  skyHeight = 30
+  skyHeight = 30,
+  now: Date = new Date()
 ): SkyAtmosphere {
   const h = ((hourFloat % 24) + 24) % 24;
 
@@ -399,24 +426,13 @@ export function getSkyAtmosphere(
     starAlpha,
     fireflyAlpha,
     warmGlowAlpha,
+    moonPhase: getMoonPhase(now),
     sun,
     moon,
   };
 }
 
-const MOON_CRESCENT_GRID = [
-  "....RRRR...",
-  "...RBBBB...",
-  "..RBBBBS...",
-  ".RBBBCS....",
-  ".RBBBBs....",
-  ".RBBBBB....",
-  ".RBBBCBs...",
-  ".RBBBBBS...",
-  "..RBBBBS...",
-  "...RBBBBS..",
-  "....RRRR...",
-];
+const MOON_CRATERS = new Set(["-2,-1", "1,2", "-1,2", "2,-2", "0,-3"]);
 
 function drawPixelSun(
   ctx: CanvasRenderingContext2D,
@@ -489,20 +505,26 @@ function drawPixelSun(
 function drawPixelMoon(
   ctx: CanvasRenderingContext2D,
   moon: CelestialBody,
+  moonPhase: number,
   starAlpha: number,
   t: number
 ) {
   if (!moon.visible || moon.alpha <= 0.02) return;
   const mx = Math.round(moon.x);
   const my = Math.round(moon.y);
+  const theta = moonPhase * Math.PI * 2;
+  const sx = Math.sin(theta);
+  const sz = -Math.cos(theta);
+  const illumination = (1 - Math.cos(theta)) / 2; // 0 (new) -> 1 (full)
+  const glowScale = 0.35 + illumination * 0.65;
 
   ctx.save();
   ctx.globalAlpha = moon.alpha;
 
-  // Silvery-blue outer atmospheric halo
+  // Silvery-blue outer atmospheric halo (scales with lunar illumination)
   const outer = ctx.createRadialGradient(mx, my, 2, mx, my, 30);
-  outer.addColorStop(0, "rgba(190, 218, 255, 0.28)");
-  outer.addColorStop(0.5, "rgba(125, 168, 240, 0.09)");
+  outer.addColorStop(0, `rgba(190, 218, 255, ${0.3 * glowScale})`);
+  outer.addColorStop(0.5, `rgba(125, 168, 240, ${0.1 * glowScale})`);
   outer.addColorStop(1, "rgba(125, 168, 240, 0)");
   ctx.fillStyle = outer;
   ctx.beginPath();
@@ -511,39 +533,37 @@ function drawPixelMoon(
 
   // Soft pearl inner glow
   const inner = ctx.createRadialGradient(mx, my, 1, mx, my, 11);
-  inner.addColorStop(0, "rgba(255, 252, 232, 0.42)");
-  inner.addColorStop(0.6, "rgba(210, 228, 255, 0.14)");
+  inner.addColorStop(0, `rgba(255, 252, 232, ${0.44 * glowScale})`);
+  inner.addColorStop(0.6, `rgba(210, 228, 255, ${0.15 * glowScale})`);
   inner.addColorStop(1, "rgba(210, 228, 255, 0)");
   ctx.fillStyle = inner;
   ctx.beginPath();
   ctx.arc(mx, my, 11, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle shadowed earthshine sphere (11x11 rounded)
-  const ox = mx - 5;
-  const oy = my - 5;
-  ctx.fillStyle = "rgba(96, 128, 184, 0.24)";
-  ctx.fillRect(ox + 3, oy, 5, 11);
-  ctx.fillRect(ox + 1, oy + 2, 9, 7);
-  ctx.fillRect(ox + 2, oy + 1, 7, 9);
+  // Dynamic 11x11 pixel-art moon sphere with real-time waxing/full/waning phase
+  const r = 5.1;
+  for (let dy = -5; dy <= 5; dy++) {
+    for (let dx = -5; dx <= 5; dx++) {
+      const dist2 = dx * dx + dy * dy;
+      if (dist2 > 26.5) continue;
+      const nx = dx / r;
+      const ny = dy / r;
+      const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+      const illum = nx * sx + nz * sz;
 
-  // Crisp 11x11 pixel-art crescent mask with pearl rim, cream body, terminator & craters
-  const palette: Record<string, string> = {
-    R: "#FFFDF2",
-    B: "#F5E8C4",
-    S: "#D9C79E",
-    s: "#C8B58C",
-    C: "#C4B188",
-  };
-  for (let row = 0; row < MOON_CRESCENT_GRID.length; row++) {
-    const line = MOON_CRESCENT_GRID[row];
-    for (let col = 0; col < line.length; col++) {
-      const ch = line[col];
-      if (ch === ".") continue;
-      const color = palette[ch];
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(ox + col, oy + row, 1, 1);
+      if (illum <= -0.05) {
+        ctx.fillStyle = "rgba(96, 128, 184, 0.25)";
+      } else if (illum < 0.18) {
+        ctx.fillStyle = "#D9C79E";
+      } else if (MOON_CRATERS.has(`${dx},${dy}`)) {
+        ctx.fillStyle = "#C9B78E";
+      } else if (illum > 0.72 || dist2 >= 18) {
+        ctx.fillStyle = "#FFFDF2";
+      } else {
+        ctx.fillStyle = "#F5E8C4";
+      }
+      ctx.fillRect(mx + dx, my + dy, 1, 1);
     }
   }
 
@@ -618,7 +638,7 @@ export function drawFarmSky(
 
   // 4 & 5. Pixel-art Sun & Moon
   drawPixelSun(ctx, sky.sun, t);
-  drawPixelMoon(ctx, sky.moon, sky.starAlpha, t);
+  drawPixelMoon(ctx, sky.moon, sky.moonPhase, sky.starAlpha, t);
 
   // 6. Soft pixel rolling hills silhouette along y = 22..30
   ctx.fillStyle = rgbCss(sky.hill);

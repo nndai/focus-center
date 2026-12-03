@@ -28,9 +28,11 @@ export default function HomePage() {
           </div>
 
           {/* RIGHT COLUMN (5 cols): Pomodoro + AI Assistant */}
-          <div className="lg:col-span-5 flex flex-col gap-3">
-            <PomodoroCard />
-            <AiChatCard />
+          <div className="lg:col-span-5 lg:relative">
+            <div className="flex flex-col gap-3 lg:absolute lg:inset-0">
+              <PomodoroCard />
+              <AiChatCard />
+            </div>
           </div>
         </div>
       </main>

@@ -1305,7 +1305,9 @@ export function MiniFarmCard() {
   const weatherLabel = isRaining
     ? "Mưa"
     : weatherCode <= 1
-    ? "Nắng"
+    ? clockInfo.isNight
+      ? "Quang mây"
+      : "Nắng"
     : "Nhiều mây";
 
   return (
