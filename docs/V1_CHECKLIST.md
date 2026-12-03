@@ -19,9 +19,9 @@
 - [x] Verify (`typecheck`, `test`, `build`) & merge vào `main`
 
 ## Branch 4: `feat/ai-personal-assistant`
-- [ ] OpenAI-compatible AI Chat API + Silent DB CRUD Tools + Tests
-- [ ] ChatGPT-style `AiChatCard` + hoàn thiện Pure Bento `page.tsx`
-- [ ] Verify (`typecheck`, `test`, `build`) & merge vào `main`
+- [x] OpenAI-compatible AI Chat API + Silent DB CRUD Tools + Tests
+- [x] ChatGPT-style `AiChatCard` + hoàn thiện Pure Bento `page.tsx`
+- [x] Verify (`typecheck`, `test`, `build`) & merge vào `main`
 
 ## Final Verification
 - [ ] Kiểm tra API (`health`, `auth`, `401` Guest isolation, `weather`)

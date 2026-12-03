@@ -1,3 +1,4 @@
+import { AiChatCard } from "@/components/AiChatCard";
 import { CalendarCard } from "@/components/CalendarCard";
 import { DailyNoteCard } from "@/components/DailyNoteCard";
 import { FocusProvider } from "@/components/FocusProvider";
@@ -27,11 +28,7 @@ export default function HomePage() {
           {/* RIGHT COLUMN (5 cols): Pomodoro + AI Assistant */}
           <div className="lg:col-span-5 flex flex-col gap-3">
             <PomodoroCard />
-            <section className="flex-1 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5">
-              <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-                TRỢ LÝ AI CÁ NHÂN (Đang hoàn thiện)
-              </h2>
-            </section>
+            <AiChatCard />
           </div>
         </div>
       </main>
