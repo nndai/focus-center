@@ -6,6 +6,7 @@ import {
   CloudRain,
   Egg,
   FlaskConical,
+  Moon,
   Pause,
   Play,
   Sprout,
@@ -45,6 +46,13 @@ import {
   getFarmSpriteSheet,
   type CropType,
 } from "@/lib/farm-sprites";
+import {
+  drawFarmSky,
+  drawSkyAtmosphereOverlay,
+  getSkyAtmosphere,
+  rgbaCss,
+  rgbCss,
+} from "@/lib/farm-sky";
 import { UPGRADE_WOOD_COSTS, type SeedBag } from "@/lib/types";
 
 interface Particle {
@@ -122,13 +130,6 @@ const RAINDROPS = Array.from({ length: 32 }, (_, i) => ({
   speed: 3.6 + (i % 3) * 0.8,
 }));
 
-function getRealtimeSky(hour: number): "dawn" | "day" | "sunset" | "night" {
-  if (hour >= 5 && hour < 7) return "dawn";
-  if (hour >= 7 && hour < 17) return "day";
-  if (hour >= 17 && hour < 19) return "sunset";
-  return "night";
-}
-
 export function MiniFarmCard() {
   const { farmState, farmToast, saveFarmSnapshot } = useFocus();
 
@@ -144,12 +145,32 @@ export function MiniFarmCard() {
   const speedRef = useRef<1 | 2>(1);
   const preferredCropRef = useRef<CropType>("wheat");
   const weatherCodeRef = useRef<number>(2);
+  const strollRequestRef = useRef(false);
 
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
   const [seedBagOpen, setSeedBagOpen] = useState(false);
   const [preferredCrop, setPreferredCrop] = useState<CropType>("wheat");
   const [weatherCode, setWeatherCode] = useState(2);
+  const lastClockRef = useRef("");
+  const [clockInfo, setClockInfo] = useState({ label: "", isNight: false });
+
+  const lastOverlayKeyRef = useRef("");
+  const [overlay, setOverlay] = useState<{
+    houseBubble: string;
+    houseIsNight: boolean;
+    miloThought: string;
+    miloX: number;
+    miloY: number;
+    hoverInfo: string;
+  }>({
+    houseBubble: "",
+    houseIsNight: false,
+    miloThought: "",
+    miloX: 0,
+    miloY: 0,
+    hoverInfo: "",
+  });
 
   const [hud, setHud] = useState({
     level: 1,
@@ -301,7 +322,7 @@ export function MiniFarmCard() {
     const sim = simRef.current;
     if (!pt || !sim) return;
 
-    // 1. Click Milo -> heart
+    // 1. Click Milo -> heart, or Click Cabin while Milo is indoors -> stroll around farm
     const npc = npcPosRef.current;
     if (!npc.inside && Math.hypot(pt.x - npc.x, pt.y - (npc.y - 12)) < 22) {
       floatingRef.current.push({
@@ -310,6 +331,34 @@ export function MiniFarmCard() {
         life: 36,
         heart: true,
       });
+      return;
+    }
+
+    if (
+      npc.inside &&
+      Math.abs(pt.x - CABIN_POS.x) < 36 &&
+      Math.abs(pt.y - CABIN_POS.y) < 30
+    ) {
+      const vn = getVnTimeParts();
+      const sleepNow = isSleepTime(vn.hour, vn.minute);
+      const isRaining = weatherCodeRef.current >= 51;
+      if (sleepNow) {
+        floatingRef.current.push({
+          x: CABIN_POS.x,
+          y: CABIN_POS.y - 30,
+          life: 40,
+          text: "Milo đang ngủ...",
+        });
+      } else if (isRaining) {
+        floatingRef.current.push({
+          x: CABIN_POS.x,
+          y: CABIN_POS.y - 30,
+          life: 40,
+          text: "Đang mưa to lắm...",
+        });
+      } else {
+        strollRequestRef.current = true;
+      }
       return;
     }
 
@@ -395,7 +444,13 @@ export function MiniFarmCard() {
       hasScoopedWater: false,
       intent: null as FarmIntent | null,
       waypoints: [] as Waypoint[],
-      state: "idle" as "idle" | "walking" | "scooping" | "acting" | "indoors",
+      state: "idle" as
+        | "idle"
+        | "walking"
+        | "scooping"
+        | "acting"
+        | "indoors"
+        | "strolling",
     };
 
     const chickenFlock = {
@@ -472,6 +527,29 @@ export function MiniFarmCard() {
 
         // --- MILO REAL-TIME AI ---
         if (npc.state === "indoors") {
+          if (strollRequestRef.current) {
+            strollRequestRef.current = false;
+            if (!sleepNow && !isRaining) {
+              npc.insideHouse = false;
+              npc.houseBubble = "";
+              npc.x = CABIN_DOOR.x;
+              npc.y = CABIN_DOOR.y + 4;
+              npc.intent = null;
+              npc.thought = "Đi thăm nông trại...";
+              const stop1: Waypoint = { x: 320, y: 111 };
+              const stop2: Waypoint = POND_SHORE;
+              const stop3: Waypoint = { x: COOP_POS.x + 12, y: COOP_POS.y + 22 };
+              const stop4: Waypoint = { x: CABIN_DOOR.x + 24, y: CABIN_DOOR.y + 4 };
+              npc.waypoints = [
+                ...buildCorridorPath(CABIN_DOOR, stop1),
+                ...buildCorridorPath(stop1, stop2),
+                ...buildCorridorPath(stop2, stop3),
+                ...buildCorridorPath(stop3, stop4),
+              ];
+              npc.state = "strolling";
+              continue;
+            }
+          }
           npc.workTimer -= 1;
           if (sleepNow) {
             const msgIdx = Math.floor(tickCount / 220) % SLEEP_REMINDERS.length;
@@ -594,6 +672,32 @@ export function MiniFarmCard() {
               const moveSpeed = isRaining ? 2.5 : 1.85;
               npc.x += (dx / dist) * moveSpeed;
               npc.y += (dy / dist) * moveSpeed;
+            }
+          }
+        } else if (npc.state === "strolling") {
+          const target = npc.waypoints[0];
+          if (!target) {
+            npc.state = "idle";
+            npc.thought = "";
+            npc.workTimer = 30;
+          } else {
+            const dx = target.x - npc.x;
+            const dy = target.y - npc.y;
+            if (Math.abs(dx) > 0.8) npc.facingLeft = dx < 0;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 4) {
+              npc.x = target.x;
+              npc.y = target.y;
+              npc.waypoints.shift();
+              if (npc.waypoints.length === 0) {
+                npc.state = "idle";
+                npc.thought = "";
+                npc.workTimer = 30;
+              }
+            } else {
+              const strollSpeed = 1.55;
+              npc.x += (dx / dist) * strollSpeed;
+              npc.y += (dy / dist) * strollSpeed;
             }
           }
         } else if (npc.state === "scooping") {
@@ -819,50 +923,23 @@ export function MiniFarmCard() {
       if (!ctx) return;
 
       const vn = getVnTimeParts();
-      const tod = getRealtimeSky(vn.hour);
-      const isNight = tod === "night";
+      const hourFloat = vn.hour + vn.minute / 60 + vn.second / 3600;
+      const isNight = isNightTime(vn.hour, vn.minute);
       const isRaining = weatherCodeRef.current >= 51;
+      const sky = getSkyAtmosphere(hourFloat, isRaining, LOGICAL_W, 30);
       const t = tickCount * 0.03;
 
-      // 1. Sky Strip (100% Real-Time UTC+7 + Live Weather)
-      ctx.fillStyle =
-        tod === "night"
-          ? "#111936"
-          : tod === "sunset"
-          ? "#5E3B56"
-          : tod === "dawn"
-          ? "#4B507A"
-          : isRaining
-          ? "#364A5E"
-          : "#3A6B8C";
-      ctx.fillRect(0, 0, LOGICAL_W, 30);
-
-      if (isNight) {
-        ctx.fillStyle = "rgba(226, 232, 240, 0.7)";
-        for (let i = 0; i < 18; i++) {
-          const sx = (i * 41 + 17) % LOGICAL_W;
-          const sy = 4 + ((i * 13) % 20);
-          const blink = Math.sin(t * 2 + i) > 0.2 ? 2 : 1;
-          ctx.fillRect(sx, sy, blink, blink);
-        }
-        ctx.fillStyle = "#FFE89E";
-        ctx.fillRect(598, 6, 12, 12);
-        ctx.fillStyle = "#111936";
-        ctx.fillRect(603, 7, 8, 8);
-      } else {
-        ctx.fillStyle =
-          tod === "sunset" || tod === "dawn"
-            ? "rgba(255, 196, 150, 0.65)"
-            : isRaining
-            ? "rgba(180, 196, 214, 0.65)"
-            : "rgba(235, 244, 255, 0.72)";
-        for (let i = 0; i < 4; i++) {
-          const cx = ((i * 185 + t * 8) % (LOGICAL_W + 70)) - 40;
-          const cy = 7 + (i % 2) * 8;
-          ctx.fillRect(Math.round(cx), cy, 30, 6);
-          ctx.fillRect(Math.round(cx) + 6, cy - 4, 18, 5);
-        }
+      const hh = String(vn.hour).padStart(2, "0");
+      const mm = String(vn.minute).padStart(2, "0");
+      const nextClockLabel = `${hh}:${mm} • ${sky.phaseLabel}`;
+      const clockKey = `${nextClockLabel}|${isNight ? 1 : 0}`;
+      if (clockKey !== lastClockRef.current) {
+        lastClockRef.current = clockKey;
+        setClockInfo({ label: nextClockLabel, isNight });
       }
+
+      // 1. Linear 24h Sky, Sun/Moon Arcs, Stars, Hills & Drifting Clouds
+      drawFarmSky(ctx, LOGICAL_W, 30, sky, isRaining, t);
 
       // 2. Pixel Meadow
       for (let gy = 30; gy < LOGICAL_H; gy += 16) {
@@ -925,14 +1002,17 @@ export function MiniFarmCard() {
       ctx.beginPath();
       ctx.ellipse(px, py, 58, 32, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#2A6F97";
+      ctx.fillStyle = rgbCss(sky.pondBase);
       ctx.beginPath();
       ctx.ellipse(px, py, 53, 27, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(125, 207, 255, 0.45)";
+      ctx.fillStyle = rgbaCss(sky.pondGlint);
       const waveOff = Math.round(Math.sin(t * 2) * 4);
       ctx.fillRect(px - 24 + waveOff, py - 9, 16, 2);
       ctx.fillRect(px + 4 - waveOff, py + 7, 18, 2);
+      if (sky.sun.visible || sky.moon.visible) {
+        ctx.fillRect(px - 6 + Math.round(Math.cos(t * 1.6) * 3), py - 2, 10, 2);
+      }
       ctx.fillStyle = "#4EA85B";
       ctx.fillRect(px + 20, py - 12, 10, 8);
       ctx.fillStyle = "#F7768E";
@@ -1072,7 +1152,7 @@ export function MiniFarmCard() {
           : (npc.state === "acting" && npc.intent?.action === "water") ||
             npc.state === "scooping"
           ? sprites.farmerWater
-          : npc.state === "walking"
+          : npc.state === "walking" || npc.state === "strolling"
           ? Math.floor(npc.animPhase) % 2 === 0
             ? sprites.farmerWalk1
             : sprites.farmerWalk2
@@ -1088,50 +1168,9 @@ export function MiniFarmCard() {
         if (npc.facingLeft) ctx.scale(-1, 1);
         ctx.drawImage(sprite, -12, 0);
         ctx.restore();
-
-        if (npc.thought) {
-          ctx.font = '500 9px "Geist Mono", monospace';
-          const tw = ctx.measureText(npc.thought).width + 10;
-          const bx = Math.max(
-            tw / 2 + 4,
-            Math.min(LOGICAL_W - tw / 2 - 4, npc.x)
-          );
-          const by = Math.max(3, npc.y - 40);
-          ctx.fillStyle = "rgba(15, 19, 28, 0.88)";
-          ctx.strokeStyle = "rgba(122, 162, 247, 0.5)";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.roundRect(bx - tw / 2, by, tw, 15, 4);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = "#E2E8F0";
-          ctx.textAlign = "center";
-          ctx.fillText(npc.thought, bx, by + 10);
-        }
       }
 
-      // 7. House Roof Bubble (Sleep reminder / Eating / Rain shelter / Resting)
-      if (npc.insideHouse && npc.houseBubble) {
-        ctx.font = '500 9px "Geist Mono", monospace';
-        const tw = ctx.measureText(npc.houseBubble).width + 12;
-        const bx = Math.max(tw / 2 + 6, CABIN_POS.x + 14);
-        const by = CABIN_POS.y - 54;
-        ctx.fillStyle = "rgba(15, 19, 28, 0.92)";
-        ctx.strokeStyle = isNight
-          ? "rgba(255, 224, 130, 0.7)"
-          : "rgba(122, 162, 247, 0.55)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(bx - tw / 2, by, tw, 16, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = isNight ? "#FFE89E" : "#E2E8F0";
-        ctx.textAlign = "center";
-        ctx.fillText(npc.houseBubble, bx, by + 11);
-      }
-
-      // 8. Particles & Floating Icons
+      // 7. Particles & Floating Icons
       for (const p of particlesRef.current) {
         ctx.globalAlpha = Math.max(0, p.life / 26);
         ctx.fillStyle = p.color;
@@ -1164,30 +1203,25 @@ export function MiniFarmCard() {
         ctx.stroke();
       }
 
-      if (tod === "sunset" || tod === "dawn") {
-        ctx.fillStyle = "rgba(255, 138, 76, 0.12)";
-        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-      } else if (isNight) {
-        ctx.fillStyle = "rgba(11, 18, 42, 0.36)";
-        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      drawSkyAtmosphereOverlay(
+        ctx,
+        LOGICAL_W,
+        LOGICAL_H,
+        sky,
+        isRaining,
+        t,
+        FIREFLIES
+      );
 
-        for (const ff of FIREFLIES) {
-          const fx = ff.baseX + Math.sin(t * 1.4 + ff.phase) * 18;
-          const fy = ff.baseY + Math.cos(t * 1.8 + ff.phase) * 10;
-          const alpha = 0.35 + (Math.sin(t * 3.5 + ff.phase) + 1) * 0.32;
-          ctx.fillStyle = `rgba(185, 242, 124, ${alpha})`;
-          ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
-        }
-      }
-
-      // 10. Plot Hover Info Pill
+      // 9. Sync crisp HTML text overlays (house bubble, Milo thought, plot hover)
       const hIdx = hoveredPlotRef.current;
+      let hoverInfo = "";
       if (hIdx !== null && plots[hIdx]) {
         const hp = plots[hIdx];
         const cropName =
           CROP_LABELS[hp.crop as CropType] ?? CROP_CONFIG.wheat.label;
         const stageName = STAGE_LABELS[hp.growthStage ?? 0];
-        const info = !hp.unlocked
+        hoverInfo = !hp.unlocked
           ? `Ô #${hIdx + 1} • Mở khóa ở LV.${hIdx - 2}`
           : hp.stage === "ready"
           ? `Ô #${hIdx + 1} • ${cropName} chín! (Click thu hoạch)`
@@ -1196,19 +1230,23 @@ export function MiniFarmCard() {
           : hp.stage === "planted"
           ? `Ô #${hIdx + 1} • ${cropName} (${stageName}) • Chờ Milo tưới`
           : `Ô #${hIdx + 1} • Đất trống (Cần 10 hạt cùng loại)`;
+      }
 
-        ctx.font = '500 9px "Geist Mono", monospace';
-        const iw = ctx.measureText(info).width + 12;
-        ctx.fillStyle = "rgba(13, 16, 23, 0.88)";
-        ctx.strokeStyle = "rgba(125, 207, 255, 0.45)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(6, LOGICAL_H - 21, iw, 16, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#E2E8F0";
-        ctx.textAlign = "left";
-        ctx.fillText(info, 12, LOGICAL_H - 10);
+      const houseBubble = npc.insideHouse ? npc.houseBubble : "";
+      const miloThought = !npc.insideHouse ? npc.thought : "";
+      const miloX = Math.round(npc.x);
+      const miloY = Math.round(npc.y);
+      const key = `${houseBubble}|${isNight ? 1 : 0}|${miloThought}|${miloThought ? miloX : 0}|${miloThought ? miloY : 0}|${hoverInfo}`;
+      if (key !== lastOverlayKeyRef.current) {
+        lastOverlayKeyRef.current = key;
+        setOverlay({
+          houseBubble,
+          houseIsNight: isNight,
+          miloThought,
+          miloX,
+          miloY,
+          hoverInfo,
+        });
       }
     }
 
@@ -1299,12 +1337,17 @@ export function MiniFarmCard() {
           >
             {isRaining ? (
               <CloudRain className="w-3 h-3 text-dark-tertiary" />
+            ) : clockInfo.isNight ? (
+              <Moon className="w-3 h-3 text-amber-200" />
             ) : weatherCode <= 1 ? (
               <Sun className="w-3 h-3 text-amber-300" />
             ) : (
               <Cloud className="w-3 h-3 text-dark-secondary" />
             )}
-            <span>{weatherLabel}</span>
+            <span>
+              {clockInfo.label ? `${clockInfo.label} • ` : ""}
+              {weatherLabel}
+            </span>
           </span>
           <button
             type="button"
@@ -1514,6 +1557,41 @@ export function MiniFarmCard() {
           className="w-full h-44 block cursor-pointer"
           style={{ imageRendering: "pixelated" }}
         />
+
+        {/* Crisp antialiased HTML text overlays (never pixelated!) */}
+        {overlay.houseBubble && (
+          <div
+            className={`pointer-events-none absolute -translate-y-full px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap border shadow-md ${
+              overlay.houseIsNight
+                ? "bg-dark-surface-container-lowest/95 border-amber-300/60 text-amber-200"
+                : "bg-dark-surface-container-lowest/95 border-dark-primary/50 text-dark-on-surface"
+            }`}
+            style={{
+              left: `${(Math.max(12, CABIN_POS.x - 42) / LOGICAL_W) * 100}%`,
+              top: `${((CABIN_POS.y - 38) / LOGICAL_H) * 100}%`,
+            }}
+          >
+            {overlay.houseBubble}
+          </div>
+        )}
+
+        {overlay.miloThought && (
+          <div
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full px-2 py-0.5 rounded bg-dark-surface-container-lowest/95 border border-dark-primary/50 text-[11px] font-medium text-dark-on-surface whitespace-nowrap shadow-md"
+            style={{
+              left: `${Math.min(86, Math.max(14, (overlay.miloX / LOGICAL_W) * 100))}%`,
+              top: `${Math.max(14, ((overlay.miloY - 28) / LOGICAL_H) * 100)}%`,
+            }}
+          >
+            {overlay.miloThought}
+          </div>
+        )}
+
+        {overlay.hoverInfo && (
+          <div className="pointer-events-none absolute left-2 bottom-2 px-2.5 py-0.5 rounded bg-dark-surface-container-lowest/95 border border-dark-tertiary/50 text-[11px] font-medium text-dark-on-surface whitespace-nowrap shadow-md">
+            {overlay.hoverInfo}
+          </div>
+        )}
       </div>
     </section>
   );
