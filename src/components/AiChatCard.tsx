@@ -17,6 +17,10 @@ const INLINE_COLOR_CLASSES: Record<string, string> = {
 const INLINE_TOKEN_RE =
   /:(green|red|amber|blue|purple)\[([^\]]+)\]|`([^`]+)`|\*\*\*((?:(?!\*\*\*).)+)\*\*\*|\*\*((?:(?!\*\*).)+)\*\*|\*([^*]+)\*/g;
 
+/**
+ * Recursively parses inline markdown (`:color[...]`, `***...***`, `**...**`, `*...*`, `` `...` ``)
+ * while preventing nested color tags.
+ */
 function renderInlineMarkdown(
   text: string,
   allowColor = true

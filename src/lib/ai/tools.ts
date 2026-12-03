@@ -319,6 +319,9 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
   },
 ];
 
+/**
+ * Inserts a YouTube track if its `video_id` is not already saved.
+ */
 async function upsertYoutubeTrack(
   url: string,
   titleHint?: string
@@ -353,6 +356,9 @@ async function upsertYoutubeTrack(
   return created ? { track: created, created: true } : null;
 }
 
+/**
+ * Executes an AI DB/YouTube tool call and returns mutated tables plus optional client actions.
+ */
 export async function executeAiTool(
   name: string,
   rawArgs: Record<string, unknown>

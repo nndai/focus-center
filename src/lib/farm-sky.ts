@@ -274,6 +274,9 @@ export function rgbaCss(c: RGBA, alphaScale = 1): string {
   return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${Math.max(0, Math.min(1, c[3] * alphaScale))})`;
 }
 
+/**
+ * Returns the Vietnamese time-of-day phase label for a 24h float hour.
+ */
 export function getTimePhaseLabel(hourFloat: number): string {
   const h = ((hourFloat % 24) + 24) % 24;
   if (h < 4.5) return "Đêm khuya";
@@ -314,6 +317,9 @@ export function getMoonPhaseLabel(phase: number): string {
   return "Trăng lưỡi liềm";
 }
 
+/**
+ * Computes linearly interpolated sky colors, sun/moon arcs, and lunar phase for the given hour.
+ */
 export function getSkyAtmosphere(
   hourFloat: number,
   isRaining: boolean,
@@ -502,6 +508,9 @@ function drawPixelSun(
   ctx.restore();
 }
 
+/**
+ * Renders the 11x11 pixel-art Moon shaded by real-time lunar phase.
+ */
 function drawPixelMoon(
   ctx: CanvasRenderingContext2D,
   moon: CelestialBody,
@@ -578,6 +587,9 @@ function drawPixelMoon(
   ctx.restore();
 }
 
+/**
+ * Draws the 24h sky strip (gradient, horizon bloom, stars, Sun, Moon, hills, and clouds).
+ */
 export function drawFarmSky(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -690,6 +702,9 @@ export function drawFarmSky(
   ctx.restore();
 }
 
+/**
+ * Applies the global atmospheric tint and renders night fireflies.
+ */
 export function drawSkyAtmosphereOverlay(
   ctx: CanvasRenderingContext2D,
   width: number,

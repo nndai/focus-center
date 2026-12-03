@@ -7,6 +7,9 @@ export interface ParsedYoutubeUrl {
 
 const VIDEO_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
 
+/**
+ * Parses and normalizes a YouTube URL or 11-char video ID.
+ */
 export function parseYoutubeUrl(input: string): ParsedYoutubeUrl | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
@@ -77,6 +80,9 @@ export interface YoutubeSearchResult {
   url: string;
 }
 
+/**
+ * Recursively walks `ytInitialData` JSON to extract unique `videoRenderer` items.
+ */
 function collectVideoRenderers(
   node: unknown,
   out: YoutubeSearchResult[],
@@ -143,6 +149,9 @@ function collectVideoRenderers(
   }
 }
 
+/**
+ * Extracts video search results from YouTube search HTML.
+ */
 export function parseYoutubeSearchHtml(
   html: string,
   limit = 5
@@ -222,6 +231,9 @@ export function parseYoutubeSearchHtml(
   return out;
 }
 
+/**
+ * Searches YouTube directly for real music/video results without an API key.
+ */
 export async function searchYoutubeVideos(
   query: string,
   limit = 5
