@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import { computeAnalytics } from "@/lib/analytics";
+import { isOwnerSession } from "@/lib/auth";
+import { getTodayDateStr } from "@/lib/date";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  if (!(await isOwnerSession())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const periodParam = searchParams.get("period");
+  const period = periodParam === "month" ? "month" : "week";
+  const dateParam = searchParams.get("date") || getTodayDateStr();
+
+  const report = await computeAnalytics(period, dateParam);
+  return NextResponse.json({ report });
+}
