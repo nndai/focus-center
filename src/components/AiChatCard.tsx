@@ -15,10 +15,10 @@ const INLINE_COLOR_CLASSES: Record<string, string> = {
 };
 
 const INLINE_TOKEN_RE =
-  /:(green|red|amber|blue|purple)\[([^\]]+)\]|`([^`]+)`|\*\*\*((?:(?!\*\*\*).)+)\*\*\*|\*\*((?:(?!\*\*).)+)\*\*|\*([^*]+)\*/g;
+  /:(green|red|amber|blue|purple)\[([^\]]+)\]|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|`([^`]+)`|~~((?:(?!~~).)+)~~|\*\*\*((?:(?!\*\*\*).)+)\*\*\*|\*\*((?:(?!\*\*).)+)\*\*|\*([^*]+)\*/g;
 
 /**
- * Recursively parses inline markdown (`:color[...]`, `***...***`, `**...**`, `*...*`, `` `...` ``)
+ * Recursively parses inline markdown (`:color[...]`, `[text](url)`, `~~...~~`, `***...***`, `**...**`, `*...*`, `` `...` ``)
  * while preventing nested color tags.
  */
 function renderInlineMarkdown(
@@ -43,7 +43,10 @@ function renderInlineMarkdown(
       full,
       colorName,
       colorInner,
+      linkLabel,
+      linkHref,
       codeInner,
+      strikeInner,
       boldItalicInner,
       boldInner,
       italicInner,
@@ -64,6 +67,18 @@ function renderInlineMarkdown(
           </React.Fragment>
         );
       }
+    } else if (linkLabel !== undefined && linkHref !== undefined) {
+      nodes.push(
+        <a
+          key={key++}
+          href={linkHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sky-400 underline underline-offset-2 hover:text-sky-300 transition-colors"
+        >
+          {renderInlineMarkdown(linkLabel, allowColor)}
+        </a>
+      );
     } else if (codeInner !== undefined) {
       nodes.push(
         <code
@@ -72,6 +87,12 @@ function renderInlineMarkdown(
         >
           {codeInner}
         </code>
+      );
+    } else if (strikeInner !== undefined) {
+      nodes.push(
+        <del key={key++} className="line-through opacity-70">
+          {renderInlineMarkdown(strikeInner, allowColor)}
+        </del>
       );
     } else if (boldItalicInner !== undefined) {
       nodes.push(
@@ -115,25 +136,233 @@ function renderInlineMarkdown(
   return nodes;
 }
 
+const TABLE_SEP_RE = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/;
+const HR_RE = /^(-{3,}|\*{3,}|_{3,})$/;
+
+function splitTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
+function parseTableAlign(cell: string): "left" | "center" | "right" {
+  const t = cell.trim();
+  if (t.startsWith(":") && t.endsWith(":")) return "center";
+  if (t.endsWith(":")) return "right";
+  return "left";
+}
+
 function SimpleMarkdown({ content }: { content: string }) {
   const lines = content.split("\n");
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    // Fenced code block
+    if (trimmed.startsWith("```")) {
+      const lang = trimmed.slice(3).trim();
+      const codeLines: string[] = [];
+      const startIdx = i;
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      blocks.push(
+        <div
+          key={`code-${startIdx}`}
+          className="rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden my-0.5"
+        >
+          {lang && (
+            <div className="px-2.5 py-1 border-b border-dark-outline-variant font-mono text-[10px] uppercase text-dark-outline">
+              {lang}
+            </div>
+          )}
+          <pre className="p-2.5 overflow-x-auto custom-scroll font-mono text-[11px] leading-relaxed text-dark-on-surface">
+            <code>{codeLines.join("\n")}</code>
+          </pre>
+        </div>
+      );
+      continue;
+    }
+
+    if (!trimmed) {
+      blocks.push(<div key={`sp-${i}`} className="h-1" />);
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (HR_RE.test(trimmed)) {
+      blocks.push(
+        <hr
+          key={`hr-${i}`}
+          className="border-0 border-t border-dark-outline-variant my-1.5"
+        />
+      );
+      i++;
+      continue;
+    }
+
+    // GFM Table
+    if (
+      trimmed.includes("|") &&
+      i + 1 < lines.length &&
+      TABLE_SEP_RE.test(lines[i + 1].trim())
+    ) {
+      const startIdx = i;
+      const headers = splitTableRow(trimmed);
+      const aligns = splitTableRow(lines[i + 1]).map(parseTableAlign);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length) {
+        const rowTrimmed = lines[i].trim();
+        if (!rowTrimmed || !rowTrimmed.includes("|")) break;
+        rows.push(splitTableRow(rowTrimmed));
+        i++;
+      }
+      const alignClass = (idx: number) =>
+        aligns[idx] === "center"
+          ? "text-center"
+          : aligns[idx] === "right"
+          ? "text-right"
+          : "text-left";
+      blocks.push(
+        <div
+          key={`tbl-${startIdx}`}
+          className="overflow-x-auto custom-scroll rounded-md border border-dark-outline-variant my-0.5"
+        >
+          <table className="w-full border-collapse text-[12px]">
+            <thead className="bg-dark-surface-container-high text-dark-on-surface">
+              <tr>
+                {headers.map((h, ci) => (
+                  <th
+                    key={ci}
+                    className={`px-2.5 py-1.5 font-semibold border-b border-dark-outline-variant ${alignClass(
+                      ci
+                    )}`}
+                  >
+                    {renderInlineMarkdown(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-dark-outline-variant/60">
+              {rows.map((row, ri) => (
+                <tr
+                  key={ri}
+                  className="hover:bg-dark-surface-container-high/40"
+                >
+                  {headers.map((_, ci) => (
+                    <td key={ci} className={`px-2.5 py-1.5 ${alignClass(ci)}`}>
+                      {renderInlineMarkdown(row[ci] ?? "")}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
+    // Blockquote (group consecutive > lines)
+    if (trimmed.startsWith(">")) {
+      const startIdx = i;
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={`q-${startIdx}`}
+          className="border-l-2 border-dark-primary/70 bg-dark-surface-container-lowest/60 pl-3 pr-2.5 py-1.5 rounded-r italic text-dark-on-surface-variant flex flex-col gap-1 my-0.5"
+        >
+          {quoteLines.map((ql, qi) => (
+            <p key={qi}>{renderInlineMarkdown(ql)}</p>
+          ))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    // Headings (# .. ####)
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const headingCls =
+        level === 1
+          ? "text-[15px] font-semibold text-dark-on-surface mt-1"
+          : level === 2
+          ? "text-[14px] font-semibold text-dark-on-surface mt-0.5"
+          : "text-[13px] font-semibold text-dark-primary mt-0.5";
+      blocks.push(
+        <div key={`h-${i}`} className={headingCls}>
+          {renderInlineMarkdown(headingMatch[2])}
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Ordered list (1. ..., 2. ...)
+    const orderedMatch = rawLine.match(/^(\s*)(\d+)\.\s+(.+)$/);
+    if (orderedMatch) {
+      const indent = Math.min(3, Math.floor(orderedMatch[1].length / 2));
+      blocks.push(
+        <div
+          key={`ol-${i}`}
+          style={{ paddingLeft: `${indent * 14 + 2}px` }}
+          className="flex items-start gap-1.5"
+        >
+          <span className="font-mono text-[11px] text-dark-primary mt-0.5 min-w-[1.1rem]">
+            {orderedMatch[2]}.
+          </span>
+          <span className="flex-1">
+            {renderInlineMarkdown(orderedMatch[3])}
+          </span>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Unordered list (-, *, •) with indentation support
+    const bulletMatch = rawLine.match(/^(\s*)(?:[-*•])\s+(.+)$/);
+    if (bulletMatch) {
+      const indent = Math.min(3, Math.floor(bulletMatch[1].length / 2));
+      blocks.push(
+        <div
+          key={`li-${i}`}
+          style={{ paddingLeft: `${indent * 14 + 4}px` }}
+          className="flex items-start gap-1.5"
+        >
+          <span className="text-dark-primary mt-0.5">
+            {indent > 0 ? "◦" : "•"}
+          </span>
+          <span className="flex-1">{renderInlineMarkdown(bulletMatch[2])}</span>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    blocks.push(<p key={`p-${i}`}>{renderInlineMarkdown(rawLine)}</p>);
+    i++;
+  }
+
   return (
     <div className="flex flex-col gap-1.5 text-[13px] leading-relaxed text-dark-on-surface-variant break-words">
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-        if (!trimmed) return <div key={i} className="h-1" />;
-        if (trimmed.startsWith("- ") || trimmed.startsWith("• ")) {
-          return (
-            <div key={i} className="flex items-start gap-1.5 pl-1">
-              <span className="text-dark-primary mt-0.5">•</span>
-              <span className="flex-1">
-                {renderInlineMarkdown(trimmed.slice(2))}
-              </span>
-            </div>
-          );
-        }
-        return <p key={i}>{renderInlineMarkdown(line)}</p>;
-      })}
+      {blocks}
     </div>
   );
 }
