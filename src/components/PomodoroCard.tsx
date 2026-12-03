@@ -1,0 +1,284 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { Minus, Pause, Play, Plus, RotateCcw, Timer } from "lucide-react";
+import { useFocus } from "@/components/FocusProvider";
+
+function playGentleChime() {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.12);
+      gain.gain.setValueAtTime(0.08, now + i * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.12);
+      osc.stop(now + i * 0.12 + 0.35);
+    });
+  } catch {
+    // ignore audio errors
+  }
+}
+
+export function PomodoroCard() {
+  const {
+    pomodoroConfig,
+    todayFocusCount,
+    updatePomodoroDurations,
+    recordFocusCompletion,
+  } = useFocus();
+
+  const [mode, setMode] = useState<"focus" | "break">("focus");
+  const [running, setRunning] = useState(false);
+  const [remainingSec, setRemainingSec] = useState(
+    pomodoroConfig.focusMinutes * 60
+  );
+
+  const targetEndAtRef = useRef<number | null>(null);
+  const startedAtRef = useRef<string>(new Date().toISOString());
+
+  const totalSec =
+    (mode === "focus"
+      ? pomodoroConfig.focusMinutes
+      : pomodoroConfig.breakMinutes) * 60;
+
+  // Sync remainingSec when idle and config/mode changes
+  useEffect(() => {
+    if (!running) {
+      setRemainingSec(
+        (mode === "focus"
+          ? pomodoroConfig.focusMinutes
+          : pomodoroConfig.breakMinutes) * 60
+      );
+    }
+  }, [mode, pomodoroConfig.focusMinutes, pomodoroConfig.breakMinutes, running]);
+
+  useEffect(() => {
+    if (!running) return;
+    const interval = setInterval(() => {
+      if (!targetEndAtRef.current) return;
+      const diffMs = targetEndAtRef.current - Date.now();
+      const nextSec = Math.max(0, Math.ceil(diffMs / 1000));
+      setRemainingSec(nextSec);
+
+      if (nextSec <= 0) {
+        clearInterval(interval);
+        targetEndAtRef.current = null;
+        setRunning(false);
+        playGentleChime();
+        recordFocusCompletion(mode, totalSec, startedAtRef.current);
+
+        if (
+          typeof Notification !== "undefined" &&
+          Notification.permission === "granted"
+        ) {
+          new Notification(
+            mode === "focus"
+              ? "Hoàn thành phiên tập trung!"
+              : "Hết giờ nghỉ, quay lại tập trung nào!",
+            {
+              body:
+                mode === "focus"
+                  ? "+1 Nước & +15 Năng lượng cho nông trại Đại-01."
+                  : "Bấm Bắt đầu cho phiên tiếp theo.",
+            }
+          );
+        }
+        setMode((prev) => (prev === "focus" ? "break" : "focus"));
+      }
+    }, 250);
+
+    return () => clearInterval(interval);
+  }, [running, mode, totalSec, recordFocusCompletion]);
+
+  function handleToggle() {
+    if (running) {
+      if (targetEndAtRef.current) {
+        const left = Math.max(
+          0,
+          Math.ceil((targetEndAtRef.current - Date.now()) / 1000)
+        );
+        setRemainingSec(left);
+      }
+      targetEndAtRef.current = null;
+      setRunning(false);
+    } else {
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "default"
+      ) {
+        Notification.requestPermission().catch(() => {});
+      }
+      startedAtRef.current = new Date().toISOString();
+      targetEndAtRef.current = Date.now() + remainingSec * 1000;
+      setRunning(true);
+    }
+  }
+
+  function handleReset() {
+    targetEndAtRef.current = null;
+    setRunning(false);
+    setRemainingSec(totalSec);
+  }
+
+  function switchMode(next: "focus" | "break") {
+    targetEndAtRef.current = null;
+    setRunning(false);
+    setMode(next);
+  }
+
+  function adjustActiveMinutes(delta: number) {
+    if (running) return;
+    if (mode === "focus") {
+      const next = Math.max(1, Math.min(120, pomodoroConfig.focusMinutes + delta));
+      updatePomodoroDurations(next, pomodoroConfig.breakMinutes);
+    } else {
+      const next = Math.max(1, Math.min(60, pomodoroConfig.breakMinutes + delta));
+      updatePomodoroDurations(pomodoroConfig.focusMinutes, next);
+    }
+  }
+
+  const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+  const ss = String(remainingSec % 60).padStart(2, "0");
+  const pct = totalSec > 0 ? Math.round((remainingSec / totalSec) * 100) : 0;
+
+  return (
+    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-3">
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <Timer className="w-3.5 h-3.5 text-dark-primary" />
+          <h2 className="font-mono text-[11px] uppercase text-dark-outline">
+            POMODORO • TẬP TRUNG
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {/* Inline duration stepper */}
+          {!running && (
+            <div className="inline-flex items-center gap-0.5 mr-1 rounded bg-dark-surface-container border border-dark-outline-variant px-1 py-0.5">
+              <button
+                type="button"
+                onClick={() => adjustActiveMinutes(-5)}
+                title="Giảm 5 phút"
+                aria-label="Giảm thời gian"
+                className="text-dark-outline hover:text-dark-primary p-0.5"
+              >
+                <Minus className="w-2.5 h-2.5" />
+              </button>
+              <span className="font-mono text-[10px] text-dark-on-surface-variant px-0.5">
+                {mode === "focus"
+                  ? pomodoroConfig.focusMinutes
+                  : pomodoroConfig.breakMinutes}
+                m
+              </span>
+              <button
+                type="button"
+                onClick={() => adjustActiveMinutes(5)}
+                title="Tăng 5 phút"
+                aria-label="Tăng thời gian"
+                className="text-dark-outline hover:text-dark-primary p-0.5"
+              >
+                <Plus className="w-2.5 h-2.5" />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => switchMode("focus")}
+            className={`px-2 py-0.5 rounded font-mono text-[11px] border transition-colors ${
+              mode === "focus"
+                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
+                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline"
+            }`}
+          >
+            {pomodoroConfig.focusMinutes}m
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode("break")}
+            className={`px-2 py-0.5 rounded font-mono text-[11px] border transition-colors ${
+              mode === "break"
+                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
+                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline"
+            }`}
+          >
+            {pomodoroConfig.breakMinutes}m
+          </button>
+        </div>
+      </header>
+
+      <div className="flex items-center justify-between gap-3 py-0.5">
+        <div className="flex items-baseline gap-2">
+          <span className="font-display text-3xl sm:text-4xl font-bold text-dark-on-surface tabular-nums">
+            {mm}:{ss}
+          </span>
+          <span
+            className={`font-mono text-[11px] ${
+              running ? "text-dark-tertiary" : "text-success"
+            }`}
+          >
+            {running
+              ? mode === "focus"
+                ? "TẬP TRUNG"
+                : "NGHỈ NGƠI"
+              : "SẴN SÀNG"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggle}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary transition-colors"
+          >
+            {running ? (
+              <Pause className="w-3.5 h-3.5" />
+            ) : (
+              <Play className="w-3.5 h-3.5" />
+            )}
+            <span>{running ? "Tạm dừng" : "Bắt đầu"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="Đặt lại Pomodoro"
+            className="w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="relative w-full h-2 rounded-full bg-dark-surface-container-highest p-0.5">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end transition-all duration-150"
+            style={{ width: `${pct}%` }}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(125,207,255,0.9)]" />
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-dark-on-surface-variant">
+            Đã xong {todayFocusCount} phiên hôm nay
+          </span>
+          <span className="font-mono text-[11px] text-dark-outline">
+            +1 Nước • +15 NL khi xong
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}

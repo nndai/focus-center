@@ -8,10 +8,10 @@
 - [x] Verify (`typecheck`, `test`, `build`) & merge vào `main`
 
 ## Branch 2: `feat/bento-ui-core-modules`
-- [ ] Guest store (`localStorage`), `FocusProvider`, `TelemetryHero`, `SettingsModal`
-- [ ] `TasksCard`, `CalendarCard` (hover tuần này), `ReviewModal`
-- [ ] `YoutubePlayerCard`, `DailyNoteCard`, `PomodoroCard` (chỉnh giờ trực tiếp)
-- [ ] Verify (`typecheck`, `test`, `build`) & merge vào `main`
+- [x] Guest store (`localStorage`), `FocusProvider`, `TelemetryHero`, `SettingsModal`
+- [x] `TasksCard`, `CalendarCard` (hover tuần này), `ReviewModal`
+- [x] `YoutubePlayerCard`, `DailyNoteCard`, `PomodoroCard` (chỉnh giờ trực tiếp)
+- [x] Verify (`typecheck`, `test`, `build`) & merge vào `main`
 
 ## Branch 3: `feat/mini-farm-dai01`
 - [ ] Autonomous Mini-Farm Engine (`src/lib/farm-engine.ts`) + Unit Tests
