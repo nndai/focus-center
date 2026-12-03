@@ -144,6 +144,8 @@ export function AiChatCard() {
     clearPendingAiPrompt,
     refreshTasks,
     refreshFarm,
+    refreshYoutube,
+    triggerYoutubePlay,
     bumpNoteRefresh,
   } = useFocus();
 
@@ -275,6 +277,13 @@ export function AiChatCard() {
                 message?: ChatMessage;
                 mutated?: string[];
                 remainingMessages?: number;
+                clientAction?: {
+                  type: "play_youtube";
+                  trackId?: string;
+                  videoId: string;
+                  title: string;
+                  autoplay: boolean;
+                };
               };
               if (evt.type === "delta" && evt.content) {
                 accumulated += evt.content;
@@ -295,7 +304,16 @@ export function AiChatCard() {
                 const mutated = evt.mutated ?? [];
                 if (mutated.includes("tasks")) await refreshTasks();
                 if (mutated.includes("farm")) await refreshFarm();
+                if (mutated.includes("youtube")) await refreshYoutube();
                 if (mutated.includes("notes")) bumpNoteRefresh();
+                if (evt.clientAction?.type === "play_youtube") {
+                  triggerYoutubePlay({
+                    trackId: evt.clientAction.trackId,
+                    videoId: evt.clientAction.videoId,
+                    title: evt.clientAction.title,
+                    autoplay: evt.clientAction.autoplay,
+                  });
+                }
                 if (mutated.includes("memories") || mutated.includes("tasks")) {
                   // Refresh top info stats quietly
                   fetch("/api/chat")
@@ -331,7 +349,9 @@ export function AiChatCard() {
       messages,
       refreshFarm,
       refreshTasks,
+      refreshYoutube,
       streaming,
+      triggerYoutubePlay,
     ]
   );
 

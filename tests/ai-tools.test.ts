@@ -96,4 +96,30 @@ describe("AI Silent DB CRUD Tools", () => {
 
     await executeAiTool("delete_memory", { id: memId });
   });
+
+  it("adds, lists, plays, and deletes YouTube tracks via AI tools", async () => {
+    const added = await executeAiTool("add_youtube_track", {
+      url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+      title: "Lofi Chill Night",
+      play_now: true,
+    });
+    expect(added.mutated).toContain("youtube");
+    expect(added.clientAction?.type).toBe("play_youtube");
+    expect(added.clientAction?.videoId).toBe("jfKfPfyJRdk");
+
+    const listed = await executeAiTool("get_youtube_tracks", {});
+    const tracks = (listed.result as { tracks: Array<{ id: string; video_id: string }> }).tracks;
+    expect(tracks.some((t) => t.video_id === "jfKfPfyJRdk")).toBe(true);
+
+    const played = await executeAiTool("play_youtube_music", {
+      query: "Lofi Chill",
+    });
+    expect(played.clientAction?.type).toBe("play_youtube");
+    expect(played.clientAction?.videoId).toBe("jfKfPfyJRdk");
+    expect(played.clientAction?.autoplay).toBe(true);
+
+    const trackId = tracks.find((t) => t.video_id === "jfKfPfyJRdk")!.id;
+    const deleted = await executeAiTool("delete_youtube_track", { id: trackId });
+    expect(deleted.mutated).toContain("youtube");
+  });
 });

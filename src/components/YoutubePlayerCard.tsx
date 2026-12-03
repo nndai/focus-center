@@ -5,13 +5,41 @@ import { ListMusic, Play, Plus, Trash2, X } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 
 export function YoutubePlayerCard() {
-  const { youtubeTracks, addYoutubeTrack, deleteYoutubeTrack } = useFocus();
+  const {
+    youtubeTracks,
+    addYoutubeTrack,
+    deleteYoutubeTrack,
+    activeYoutubeCommand,
+  } = useFocus();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [overrideVideo, setOverrideVideo] = useState<{
+    videoId: string;
+    title: string;
+    nonce: number;
+  } | null>(null);
+  const [autoplayNonce, setAutoplayNonce] = useState<number>(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [titleInput, setTitleInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeYoutubeCommand) return;
+    if (activeYoutubeCommand.trackId) {
+      setSelectedId(activeYoutubeCommand.trackId);
+      setOverrideVideo(null);
+    } else {
+      setOverrideVideo({
+        videoId: activeYoutubeCommand.videoId,
+        title: activeYoutubeCommand.title,
+        nonce: activeYoutubeCommand.nonce,
+      });
+    }
+    if (activeYoutubeCommand.autoplay) {
+      setAutoplayNonce(activeYoutubeCommand.nonce);
+    }
+  }, [activeYoutubeCommand]);
 
   useEffect(() => {
     if (
@@ -36,6 +64,8 @@ export function YoutubePlayerCard() {
 
   const activeTrack =
     youtubeTracks.find((t) => t.id === selectedId) ?? youtubeTracks[0] ?? null;
+  const activeVideoId = overrideVideo?.videoId ?? activeTrack?.video_id ?? null;
+  const activeTitle = overrideVideo?.title ?? activeTrack?.title ?? "";
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -73,11 +103,13 @@ export function YoutubePlayerCard() {
 
         {/* Compact Direct YouTube Embed */}
         <div className="relative rounded overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest h-32 w-full">
-          {activeTrack ? (
+          {activeVideoId ? (
             <iframe
-              key={activeTrack.video_id}
-              src={`https://www.youtube.com/embed/${activeTrack.video_id}?rel=0`}
-              title={activeTrack.title}
+              key={`${activeVideoId}-${autoplayNonce}`}
+              src={`https://www.youtube.com/embed/${activeVideoId}?rel=0${
+                autoplayNonce ? "&autoplay=1" : ""
+              }`}
+              title={activeTitle}
               className="w-full h-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
@@ -186,6 +218,8 @@ export function YoutubePlayerCard() {
                       type="button"
                       onClick={() => {
                         setSelectedId(track.id);
+                        setOverrideVideo(null);
+                        setAutoplayNonce(Date.now());
                         setModalOpen(false);
                         setShowAdd(false);
                       }}

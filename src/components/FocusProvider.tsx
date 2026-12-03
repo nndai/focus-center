@@ -52,6 +52,14 @@ export interface AiPublicConfigState {
   hasApiKey: boolean;
 }
 
+export interface YoutubePlayCommand {
+  trackId?: string;
+  videoId: string;
+  title: string;
+  autoplay: boolean;
+  nonce: number;
+}
+
 interface FocusContextValue {
   ready: boolean;
   authMode: "owner" | "guest";
@@ -84,6 +92,8 @@ interface FocusContextValue {
   triggerAiPrompt: (prompt: string) => void;
   noteRefreshTick: number;
   bumpNoteRefresh: () => void;
+  activeYoutubeCommand: YoutubePlayCommand | null;
+  triggerYoutubePlay: (cmd: Omit<YoutubePlayCommand, "nonce">) => void;
   refreshAll: () => Promise<void>;
   refreshTasks: () => Promise<void>;
   refreshFarm: () => Promise<void>;
@@ -198,6 +208,15 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
   const [noteRefreshTick, setNoteRefreshTick] = useState(0);
+  const [activeYoutubeCommand, setActiveYoutubeCommand] =
+    useState<YoutubePlayCommand | null>(null);
+
+  const triggerYoutubePlay = useCallback(
+    (cmd: Omit<YoutubePlayCommand, "nonce">) => {
+      setActiveYoutubeCommand({ ...cmd, nonce: Date.now() });
+    },
+    []
+  );
 
   const showToast = useCallback((msg: string) => {
     setFarmToast(msg);
@@ -859,6 +878,8 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     triggerAiPrompt: (prompt: string) => setPendingAiPrompt(prompt),
     noteRefreshTick,
     bumpNoteRefresh: () => setNoteRefreshTick((t) => t + 1),
+    activeYoutubeCommand,
+    triggerYoutubePlay,
     refreshAll,
     refreshTasks,
     refreshFarm,

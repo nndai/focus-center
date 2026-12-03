@@ -4,7 +4,11 @@ import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { z } from "zod";
 import { buildOwnerSystemPrompt } from "@/lib/ai/system-prompt";
-import { AI_DB_TOOLS, executeAiTool } from "@/lib/ai/tools";
+import {
+  AI_DB_TOOLS,
+  executeAiTool,
+  type AiClientAction,
+} from "@/lib/ai/tools";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { queryAll, queryOne, runMutation } from "@/lib/db";
@@ -234,6 +238,7 @@ export async function POST(request: Request) {
     async start(controller) {
       let finalReply = "";
       const mutatedSet = new Set<string>();
+      let clientAction: AiClientAction | undefined;
 
       if (!config.ai.apiKey) {
         finalReply =
@@ -285,11 +290,10 @@ export async function POST(request: Request) {
                 } catch {
                   args = {};
                 }
-                const { result, mutated } = await executeAiTool(
-                  tc.function.name,
-                  args
-                );
+                const { result, mutated, clientAction: nextAction } =
+                  await executeAiTool(tc.function.name, args);
                 mutated.forEach((m) => mutatedSet.add(m));
+                if (nextAction) clientAction = nextAction;
                 messages.push({
                   role: "tool",
                   tool_call_id: tc.id,
@@ -344,6 +348,7 @@ export async function POST(request: Request) {
             created_at: assistantCreatedAt,
           },
           mutated: Array.from(mutatedSet),
+          ...(clientAction ? { clientAction } : {}),
         })
       );
       controller.close();

@@ -4,7 +4,16 @@ import { computeAnalytics } from "@/lib/analytics";
 import { getTodayDateStr } from "@/lib/date";
 import { queryAll, queryOne, runMutation } from "@/lib/db";
 import { awardTaskCompletion, getFarmState } from "@/lib/farm";
-import type { DailyNote, MemoryItem, Task } from "@/lib/types";
+import type { DailyNote, MemoryItem, Task, YoutubeTrack } from "@/lib/types";
+import { parseYoutubeUrl, searchYoutubeVideos } from "@/lib/youtube";
+
+export type AiClientAction = {
+  type: "play_youtube";
+  trackId?: string;
+  videoId: string;
+  title: string;
+  autoplay: boolean;
+};
 
 export const AI_DB_TOOLS: ChatCompletionTool[] = [
   {
@@ -188,7 +197,7 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
     function: {
       name: "get_analytics_and_farm",
       description:
-        "Lấy báo cáo thống kê hiệu quả công việc (tuần/tháng), số phiên Pomodoro và trạng thái nông trại Đại-01.",
+        "Lấy báo cáo thống kê hiệu quả công việc (tuần/tháng), số phiên Pomodoro và trạng thái nông trại Milo.",
       parameters: {
         type: "object",
         properties: {
@@ -199,12 +208,159 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "get_youtube_tracks",
+      description:
+        "Đọc danh sách các link nhạc YouTube đã lưu trong Focus Center.",
+      parameters: {
+        type: "object",
+        properties: {},
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "search_youtube_music",
+      description:
+        "Tìm kiếm bài hát, playlist hoặc kênh nhạc thật trên YouTube theo từ khóa. Luôn dùng tool này để tìm link thật thay vì tự bịa link YouTube.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "Tên bài hát, ca sĩ hoặc thể loại nhạc cần tìm.",
+          },
+          limit: {
+            type: "number",
+            description: "Số lượng kết quả tối đa (1-8, mặc định 5).",
+          },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "add_youtube_track",
+      description:
+        "Thêm một link nhạc YouTube vào danh sách nhạc đã lưu. Có thể bật phát ngay nếu play_now = true.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: {
+            type: "string",
+            description: "Link YouTube hợp lệ (watch, youtu.be, live, hoặc videoId).",
+          },
+          title: {
+            type: "string",
+            description: "Tên bài nhạc / kênh nhạc gợi nhớ.",
+          },
+          play_now: {
+            type: "boolean",
+            description: "Nếu true sẽ phát ngay bài vừa thêm trên trình phát YouTube.",
+          },
+        },
+        required: ["url"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "delete_youtube_track",
+      description: "Xóa một bài nhạc khỏi danh sách nhạc YouTube đã lưu theo id.",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "ID của bài nhạc cần xóa." },
+        },
+        required: ["id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "play_youtube_music",
+      description:
+        "Bật phát nhạc ngay trên trình phát YouTube của Focus Center. Có thể truyền track_id (bài có sẵn), url (link YouTube cụ thể), hoặc query (tên bài/thể loại để tự tìm link YouTube thật rồi phát).",
+      parameters: {
+        type: "object",
+        properties: {
+          track_id: {
+            type: "string",
+            description: "ID của bài nhạc đã lưu trong danh sách.",
+          },
+          url: {
+            type: "string",
+            description: "Link YouTube cụ thể muốn phát ngay.",
+          },
+          title: {
+            type: "string",
+            description: "Tên bài nhạc (khi truyền url).",
+          },
+          query: {
+            type: "string",
+            description:
+              "Từ khóa tìm nhạc (VD: 'lofi mưa đêm', 'Sơn Tùng', 'piano tập trung'). Tool sẽ tự tìm bài khớp hoặc search YouTube thật.",
+          },
+          save_to_playlist: {
+            type: "boolean",
+            description:
+              "Lưu bài vừa tìm/chọn vào danh sách nhạc (mặc định true).",
+          },
+        },
+      },
+    },
+  },
 ];
+
+async function upsertYoutubeTrack(
+  url: string,
+  titleHint?: string
+): Promise<{ track: YoutubeTrack; created: boolean } | null> {
+  const yt = parseYoutubeUrl(url);
+  if (!yt) return null;
+
+  const existing = await queryOne<YoutubeTrack>(
+    "SELECT * FROM youtube_tracks WHERE video_id = ?",
+    [yt.videoId]
+  );
+  if (existing) {
+    return { track: existing, created: false };
+  }
+
+  const maxRow = await queryOne<{ max_order: number | null }>(
+    "SELECT MAX(sort_order) AS max_order FROM youtube_tracks"
+  );
+  const id = crypto.randomUUID();
+  const title = (titleHint?.trim() || `YouTube • ${yt.videoId}`).slice(0, 120);
+  const now = new Date().toISOString();
+
+  await runMutation(
+    `INSERT INTO youtube_tracks (id, title, youtube_url, video_id, sort_order, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [id, title, yt.normalizedUrl, yt.videoId, (maxRow?.max_order ?? 0) + 1, now]
+  );
+  const created = await queryOne<YoutubeTrack>(
+    "SELECT * FROM youtube_tracks WHERE id = ?",
+    [id]
+  );
+  return created ? { track: created, created: true } : null;
+}
 
 export async function executeAiTool(
   name: string,
   rawArgs: Record<string, unknown>
-): Promise<{ result: unknown; mutated: string[] }> {
+): Promise<{
+  result: unknown;
+  mutated: string[];
+  clientAction?: AiClientAction;
+}> {
   const today = getTodayDateStr();
   const now = new Date().toISOString();
 
@@ -438,6 +594,256 @@ export async function executeAiTool(
         getFarmState(),
       ]);
       return { result: { report, farm }, mutated: [] };
+    }
+
+    case "get_youtube_tracks": {
+      const tracks = await queryAll<YoutubeTrack>(
+        "SELECT * FROM youtube_tracks ORDER BY sort_order ASC, created_at ASC"
+      );
+      return { result: { count: tracks.length, tracks }, mutated: [] };
+    }
+
+    case "search_youtube_music": {
+      const query = String(rawArgs.query ?? "").trim();
+      const limit =
+        typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit)
+          ? rawArgs.limit
+          : 5;
+      if (!query) {
+        return { result: { error: "Vui lòng nhập từ khóa tìm nhạc." }, mutated: [] };
+      }
+      try {
+        const results = await searchYoutubeVideos(query, limit);
+        return {
+          result: { query, count: results.length, results },
+          mutated: [],
+        };
+      } catch (err) {
+        return {
+          result: {
+            error: `Không tìm được nhạc trên YouTube: ${
+              err instanceof Error ? err.message : "Lỗi mạng"
+            }`,
+          },
+          mutated: [],
+        };
+      }
+    }
+
+    case "add_youtube_track": {
+      const url = String(rawArgs.url ?? "").trim();
+      const title =
+        typeof rawArgs.title === "string" ? rawArgs.title.trim() : undefined;
+      const playNow = Boolean(rawArgs.play_now);
+      const saved = await upsertYoutubeTrack(url, title);
+      if (!saved) {
+        return {
+          result: { error: "Link YouTube không đúng định dạng." },
+          mutated: [],
+        };
+      }
+      return {
+        result: {
+          track: saved.track,
+          alreadyExisted: !saved.created,
+          playingNow: playNow,
+        },
+        mutated: saved.created ? ["youtube"] : [],
+        ...(playNow
+          ? {
+              clientAction: {
+                type: "play_youtube" as const,
+                trackId: saved.track.id,
+                videoId: saved.track.video_id,
+                title: saved.track.title,
+                autoplay: true,
+              },
+            }
+          : {}),
+      };
+    }
+
+    case "delete_youtube_track": {
+      const id = String(rawArgs.id ?? "").trim();
+      if (!id) {
+        return { result: { error: "Thiếu ID bài nhạc." }, mutated: [] };
+      }
+      await runMutation("DELETE FROM youtube_tracks WHERE id = ?", [id]);
+      return { result: { ok: true, id }, mutated: ["youtube"] };
+    }
+
+    case "play_youtube_music": {
+      const trackId =
+        typeof rawArgs.track_id === "string" ? rawArgs.track_id.trim() : "";
+      const url = typeof rawArgs.url === "string" ? rawArgs.url.trim() : "";
+      const titleHint =
+        typeof rawArgs.title === "string" ? rawArgs.title.trim() : "";
+      const query =
+        typeof rawArgs.query === "string" ? rawArgs.query.trim() : "";
+      const saveToPlaylist = rawArgs.save_to_playlist !== false;
+
+      // 1. Play existing track by ID
+      if (trackId) {
+        const track = await queryOne<YoutubeTrack>(
+          "SELECT * FROM youtube_tracks WHERE id = ?",
+          [trackId]
+        );
+        if (!track) {
+          return {
+            result: { error: "Không tìm thấy bài nhạc trong danh sách." },
+            mutated: [],
+          };
+        }
+        return {
+          result: { playing: track, source: "playlist" },
+          mutated: [],
+          clientAction: {
+            type: "play_youtube",
+            trackId: track.id,
+            videoId: track.video_id,
+            title: track.title,
+            autoplay: true,
+          },
+        };
+      }
+
+      // 2. Play by direct URL
+      if (url) {
+        const yt = parseYoutubeUrl(url);
+        if (!yt) {
+          return {
+            result: { error: "Link YouTube không hợp lệ." },
+            mutated: [],
+          };
+        }
+        if (saveToPlaylist) {
+          const saved = await upsertYoutubeTrack(url, titleHint);
+          if (saved) {
+            return {
+              result: {
+                playing: saved.track,
+                savedToPlaylist: true,
+                alreadyExisted: !saved.created,
+              },
+              mutated: saved.created ? ["youtube"] : [],
+              clientAction: {
+                type: "play_youtube",
+                trackId: saved.track.id,
+                videoId: saved.track.video_id,
+                title: saved.track.title,
+                autoplay: true,
+              },
+            };
+          }
+        }
+        const finalTitle = titleHint || `YouTube • ${yt.videoId}`;
+        return {
+          result: {
+            playing: {
+              title: finalTitle,
+              video_id: yt.videoId,
+              youtube_url: yt.normalizedUrl,
+            },
+            savedToPlaylist: false,
+          },
+          mutated: [],
+          clientAction: {
+            type: "play_youtube",
+            videoId: yt.videoId,
+            title: finalTitle,
+            autoplay: true,
+          },
+        };
+      }
+
+      // 3. Play by search query: check saved tracks first, then search YouTube live
+      if (query) {
+        const tracks = await queryAll<YoutubeTrack>(
+          "SELECT * FROM youtube_tracks ORDER BY sort_order ASC, created_at ASC"
+        );
+        const qLower = query.toLowerCase();
+        const savedMatch = tracks.find((t) =>
+          t.title.toLowerCase().includes(qLower)
+        );
+        if (savedMatch) {
+          return {
+            result: { playing: savedMatch, source: "playlist" },
+            mutated: [],
+            clientAction: {
+              type: "play_youtube",
+              trackId: savedMatch.id,
+              videoId: savedMatch.video_id,
+              title: savedMatch.title,
+              autoplay: true,
+            },
+          };
+        }
+
+        try {
+          const results = await searchYoutubeVideos(query, 3);
+          const top = results[0];
+          if (!top) {
+            return {
+              result: {
+                error: `Không tìm thấy video YouTube nào cho "${query}".`,
+              },
+              mutated: [],
+            };
+          }
+          if (saveToPlaylist) {
+            const saved = await upsertYoutubeTrack(top.url, top.title);
+            if (saved) {
+              return {
+                result: {
+                  playing: saved.track,
+                  channel: top.channel,
+                  duration: top.duration,
+                  source: "youtube_search",
+                  savedToPlaylist: true,
+                },
+                mutated: saved.created ? ["youtube"] : [],
+                clientAction: {
+                  type: "play_youtube",
+                  trackId: saved.track.id,
+                  videoId: saved.track.video_id,
+                  title: saved.track.title,
+                  autoplay: true,
+                },
+              };
+            }
+          }
+          return {
+            result: {
+              playing: top,
+              source: "youtube_search",
+              savedToPlaylist: false,
+            },
+            mutated: [],
+            clientAction: {
+              type: "play_youtube",
+              videoId: top.videoId,
+              title: top.title,
+              autoplay: true,
+            },
+          };
+        } catch (err) {
+          return {
+            result: {
+              error: `Không thể tìm nhạc trên YouTube: ${
+                err instanceof Error ? err.message : "Lỗi mạng"
+              }`,
+            },
+            mutated: [],
+          };
+        }
+      }
+
+      return {
+        result: {
+          error: "Cần truyền track_id, url hoặc query để bật nhạc.",
+        },
+        mutated: [],
+      };
     }
 
     default:

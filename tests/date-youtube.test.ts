@@ -6,7 +6,7 @@ import {
   getYearProgress,
   isLeapYear,
 } from "@/lib/date";
-import { parseYoutubeUrl } from "@/lib/youtube";
+import { parseYoutubeSearchHtml, parseYoutubeUrl } from "@/lib/youtube";
 
 describe("Date helpers", () => {
   it("computes Monday-Sunday week range accurately", () => {
@@ -74,5 +74,19 @@ describe("YouTube URL parser", () => {
     expect(parseYoutubeUrl("")).toBeNull();
     expect(parseYoutubeUrl("https://example.com/video")).toBeNull();
     expect(parseYoutubeUrl("not a url")).toBeNull();
+  });
+
+  it("extracts real video results from YouTube search HTML", () => {
+    const sampleHtml = `<script>var ytInitialData = {"contents":{"twoColumnSearchResultsRenderer":{"primaryContents":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[{"videoRenderer":{"videoId":"jfKfPfyJRdk","title":{"runs":[{"text":"lofi hip hop radio"}]},"ownerText":{"runs":[{"text":"Lofi Girl"}]},"lengthText":{"simpleText":"LIVE"}}},{"videoRenderer":{"videoId":"4xDzrJKXOOY","title":{"runs":[{"text":"synthwave radio"}]},"ownerText":{"runs":[{"text":"Lofi Girl"}]},"lengthText":{"simpleText":"3:45"}}}]}}]}}}}};</script>`;
+    const results = parseYoutubeSearchHtml(sampleHtml, 5);
+    expect(results).toHaveLength(2);
+    expect(results[0]).toEqual({
+      videoId: "jfKfPfyJRdk",
+      title: "lofi hip hop radio",
+      channel: "Lofi Girl",
+      duration: "LIVE",
+      url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+    });
+    expect(results[1].videoId).toBe("4xDzrJKXOOY");
   });
 });
