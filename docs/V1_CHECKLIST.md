@@ -2,10 +2,10 @@
 
 ## Branch 1: `feat/core-backend-and-settings`
 - [x] Khởi tạo kế hoạch & checklist V1
-- [ ] Date, Settings, Farm helpers (`src/lib/date.ts`, `src/lib/settings.ts`, `src/lib/farm.ts`)
-- [ ] Settings, Weather, Tasks, Daily Notes APIs
-- [ ] YouTube, Pomodoro, Farm, Analytics APIs + Unit Tests
-- [ ] Verify (`typecheck`, `test`, `build`) & merge vào `main`
+- [x] Date, Settings, Farm helpers (`src/lib/date.ts`, `src/lib/settings.ts`, `src/lib/farm.ts`)
+- [x] Settings, Weather, Tasks, Daily Notes APIs
+- [x] YouTube, Pomodoro, Farm, Analytics APIs + Unit Tests
+- [x] Verify (`typecheck`, `test`, `build`) & merge vào `main`
 
 ## Branch 2: `feat/bento-ui-core-modules`
 - [ ] Guest store (`localStorage`), `FocusProvider`, `TelemetryHero`, `SettingsModal`
