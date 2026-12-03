@@ -1,0 +1,318 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Trash2,
+  Check,
+  X,
+} from "lucide-react";
+import { useFocus } from "@/components/FocusProvider";
+import { addDays } from "@/lib/date";
+import type { Task } from "@/lib/types";
+
+function formatShortDate(dateStr: string): string {
+  const [, m, d] = dateStr.split("-");
+  return `${d}/${m}`;
+}
+
+export function TasksCard() {
+  const {
+    todayDate,
+    selectedDate,
+    setSelectedDate,
+    tasksForSelectedDate,
+    yesterdayUnfinished,
+    createTask,
+    toggleTask,
+    updateTask,
+    deleteTask,
+    carryAllYesterday,
+    carryTaskToToday,
+  } = useFocus();
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newTime, setNewTime] = useState("");
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editTime, setEditTime] = useState("");
+
+  const [showYesterdayList, setShowYesterdayList] = useState(false);
+
+  const doneCount = tasksForSelectedDate.filter(
+    (t) => t.status === "done"
+  ).length;
+  const totalCount = tasksForSelectedDate.length;
+  const isToday = selectedDate === todayDate;
+
+  async function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    await createTask({
+      title: newTitle.trim(),
+      task_date: selectedDate,
+      scheduled_time: newTime.trim() || null,
+    });
+    setNewTitle("");
+    setNewTime("");
+    setShowAdd(false);
+  }
+
+  function startEdit(task: Task) {
+    setEditingId(task.id);
+    setEditTitle(task.title);
+    setEditTime(task.scheduled_time ?? "");
+  }
+
+  async function saveEdit(id: string) {
+    if (!editTitle.trim()) return;
+    await updateTask(id, {
+      title: editTitle.trim(),
+      scheduled_time: editTime.trim() || null,
+    });
+    setEditingId(null);
+  }
+
+  return (
+    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col justify-between gap-3">
+      <div className="flex flex-col gap-3">
+        <header className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="font-mono text-[11px] uppercase text-dark-outline">
+              NHIỆM VỤ
+            </h2>
+            <span className="font-mono text-[11px] text-dark-primary tabular-nums">
+              {doneCount}/{totalCount}
+            </span>
+            <div className="flex items-center gap-0.5 ml-1">
+              <button
+                type="button"
+                onClick={() => setSelectedDate(addDays(selectedDate, -1))}
+                aria-label="Ngày trước"
+                className="w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-outline hover:text-dark-primary"
+              >
+                <ChevronLeft className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDate(todayDate)}
+                className={`px-1.5 py-0.5 rounded font-mono text-[10px] border transition-colors ${
+                  isToday
+                    ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
+                    : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
+                }`}
+              >
+                {isToday ? "HÔM NAY" : formatShortDate(selectedDate)}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDate(addDays(selectedDate, 1))}
+                aria-label="Ngày sau"
+                className="w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-outline hover:text-dark-primary"
+              >
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAdd((v) => !v)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface text-xs hover:border-dark-primary hover:text-dark-primary transition-colors shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Thêm</span>
+          </button>
+        </header>
+
+        {/* Carry-over banner from yesterday */}
+        {isToday && yesterdayUnfinished.length > 0 && (
+          <div className="rounded bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowYesterdayList((v) => !v)}
+                className="text-[11px] text-dark-secondary hover:underline text-left"
+              >
+                Còn {yesterdayUnfinished.length} việc hôm qua chưa xong
+              </button>
+              <button
+                type="button"
+                onClick={carryAllYesterday}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container-high border border-dark-primary/50 text-[11px] text-dark-primary hover:bg-dark-primary hover:text-dark-on-primary transition-colors shrink-0"
+              >
+                <span>Dời sang hôm nay</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+            {showYesterdayList && (
+              <div className="flex flex-col gap-1 pt-1 border-t border-dark-outline-variant">
+                {yesterdayUnfinished.map((yt) => (
+                  <div
+                    key={yt.id}
+                    className="flex items-center justify-between gap-2 text-xs text-dark-on-surface-variant"
+                  >
+                    <span className="truncate">• {yt.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => carryTaskToToday(yt.id)}
+                      className="text-[11px] text-dark-primary hover:underline shrink-0"
+                    >
+                      Dời
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Inline Add Form */}
+        {showAdd && (
+          <form onSubmit={handleAdd} className="flex items-center gap-1.5">
+            <input
+              type="text"
+              autoFocus
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Nhập nhiệm vụ..."
+              className="flex-1 min-w-0 rounded bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
+            />
+            <input
+              type="time"
+              value={newTime}
+              onChange={(e) => setNewTime(e.target.value)}
+              title="Giờ hẹn (tùy chọn)"
+              className="w-20 rounded bg-dark-surface-container border border-dark-outline-variant px-1.5 py-1.5 font-mono text-[11px] text-dark-on-surface focus:border-dark-primary focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="px-2.5 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary shrink-0"
+            >
+              Lưu
+            </button>
+          </form>
+        )}
+
+        {/* Task List */}
+        <div className="flex flex-col gap-2 max-h-48 overflow-y-auto custom-scroll pr-1">
+          {tasksForSelectedDate.length === 0 ? (
+            <p className="text-xs text-dark-outline py-3 text-center">
+              Chưa có nhiệm vụ cho ngày {formatShortDate(selectedDate)}.
+            </p>
+          ) : (
+            tasksForSelectedDate.map((task) => {
+              const isDone = task.status === "done";
+              if (editingId === task.id) {
+                return (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-1.5 py-0.5"
+                  >
+                    <input
+                      type="text"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      className="flex-1 min-w-0 rounded bg-dark-surface-container border border-dark-primary px-2 py-1 text-xs text-dark-on-surface focus:outline-none"
+                    />
+                    <input
+                      type="time"
+                      value={editTime}
+                      onChange={(e) => setEditTime(e.target.value)}
+                      className="w-20 rounded bg-dark-surface-container border border-dark-outline-variant px-1.5 py-1 font-mono text-[11px] text-dark-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => saveEdit(task.id)}
+                      className="p-1 text-success hover:bg-dark-surface-container rounded"
+                      aria-label="Lưu sửa"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="p-1 text-dark-outline hover:text-dark-on-surface rounded"
+                      aria-label="Hủy sửa"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-center justify-between gap-2 group"
+                >
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      checked={isDone}
+                      onChange={() => toggleTask(task)}
+                      className="w-4 h-4 rounded-sm bg-dark-surface-container border border-dark-outline text-success focus:ring-dark-primary focus:ring-offset-0 shrink-0 accent-[#73DACA]"
+                    />
+                    <span
+                      className={`text-sm truncate transition-colors ${
+                        isDone
+                          ? "line-through text-dark-outline"
+                          : "text-dark-on-surface group-hover:text-dark-primary"
+                      }`}
+                    >
+                      {task.title}
+                    </span>
+                    {task.scheduled_time && (
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-tertiary shrink-0">
+                        {task.scheduled_time}
+                      </span>
+                    )}
+                    {task.carried_from_id && (
+                      <span className="font-mono text-[10px] text-dark-outline shrink-0">
+                        • dời
+                      </span>
+                    )}
+                  </label>
+
+                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(task)}
+                      aria-label="Sửa nhiệm vụ"
+                      className="p-1 rounded text-dark-outline hover:text-dark-primary"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteTask(task.id)}
+                      aria-label="Xóa nhiệm vụ"
+                      className="p-1 rounded text-dark-outline hover:text-red-400"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 rounded bg-dark-surface-container px-2.5 py-1.5 border border-dark-outline-variant">
+        <span className="font-mono text-[11px] text-success">
+          NÔNG TRẠI ĐẠI-01
+        </span>
+        <span className="text-[11px] text-dark-on-surface-variant">
+          Xong việc: +1 Hạt giống, +1 Gỗ
+        </span>
+      </div>
+    </section>
+  );
+}
