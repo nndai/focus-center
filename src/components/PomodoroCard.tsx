@@ -151,7 +151,10 @@ export function PomodoroCard() {
 
   const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
   const ss = String(remainingSec % 60).padStart(2, "0");
-  const pct = totalSec > 0 ? Math.round((remainingSec / totalSec) * 100) : 0;
+  const pct =
+    totalSec > 0
+      ? Math.min(100, Math.max(0, Math.round(((totalSec - remainingSec) / totalSec) * 100)))
+      : 0;
 
   return (
     <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-3">
@@ -164,58 +167,83 @@ export function PomodoroCard() {
         </div>
 
         <div className="flex items-center gap-1">
-          {/* Inline duration stepper */}
-          {!running && (
-            <div className="inline-flex items-center gap-0.5 mr-1 rounded bg-dark-surface-container border border-dark-outline-variant px-1 py-0.5">
+          {/* Focus duration pill with inline - / + when selected & idle */}
+          <div
+            className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${
+              mode === "focus"
+                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
+                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
+            }`}
+          >
+            {mode === "focus" && !running && (
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(-5)}
                 title="Giảm 5 phút"
-                aria-label="Giảm thời gian"
+                aria-label="Giảm thời gian tập trung"
                 className="text-dark-outline hover:text-dark-primary p-0.5"
               >
                 <Minus className="w-2.5 h-2.5" />
               </button>
-              <span className="font-mono text-[10px] text-dark-on-surface-variant px-0.5">
-                {mode === "focus"
-                  ? pomodoroConfig.focusMinutes
-                  : pomodoroConfig.breakMinutes}
-                m
-              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => switchMode("focus")}
+              className="px-0.5"
+            >
+              {pomodoroConfig.focusMinutes}m
+            </button>
+            {mode === "focus" && !running && (
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(5)}
                 title="Tăng 5 phút"
-                aria-label="Tăng thời gian"
+                aria-label="Tăng thời gian tập trung"
                 className="text-dark-outline hover:text-dark-primary p-0.5"
               >
                 <Plus className="w-2.5 h-2.5" />
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => switchMode("focus")}
-            className={`px-2 py-0.5 rounded font-mono text-[11px] border transition-colors ${
-              mode === "focus"
-                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
-                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline"
-            }`}
-          >
-            {pomodoroConfig.focusMinutes}m
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode("break")}
-            className={`px-2 py-0.5 rounded font-mono text-[11px] border transition-colors ${
+          {/* Break duration pill with inline - / + when selected & idle */}
+          <div
+            className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${
               mode === "break"
-                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
-                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline"
+                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
+                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
             }`}
           >
-            {pomodoroConfig.breakMinutes}m
-          </button>
+            {mode === "break" && !running && (
+              <button
+                type="button"
+                onClick={() => adjustActiveMinutes(-1)}
+                title="Giảm 1 phút"
+                aria-label="Giảm thời gian nghỉ"
+                className="text-dark-outline hover:text-dark-primary p-0.5"
+              >
+                <Minus className="w-2.5 h-2.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => switchMode("break")}
+              className="px-0.5"
+            >
+              {pomodoroConfig.breakMinutes}m
+            </button>
+            {mode === "break" && !running && (
+              <button
+                type="button"
+                onClick={() => adjustActiveMinutes(1)}
+                title="Tăng 1 phút"
+                aria-label="Tăng thời gian nghỉ"
+                className="text-dark-outline hover:text-dark-primary p-0.5"
+              >
+                <Plus className="w-2.5 h-2.5" />
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -267,7 +295,9 @@ export function PomodoroCard() {
             className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end transition-all duration-150"
             style={{ width: `${pct}%` }}
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(125,207,255,0.9)]" />
+            {pct > 0 && (
+              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(125,207,255,0.9)]" />
+            )}
           </div>
         </div>
         <div className="flex items-center justify-between gap-2">

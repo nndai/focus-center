@@ -78,7 +78,7 @@ export function DailyNoteCard() {
   const shortDate = noteDate.slice(5).split("-").reverse().join("/");
 
   return (
-    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col justify-between gap-2.5">
+    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2">
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <h2 className="font-mono text-[11px] uppercase text-dark-outline">
@@ -129,11 +129,11 @@ export function DailyNoteCard() {
       </header>
 
       <textarea
-        rows={6}
+        rows={4}
         value={content}
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Ghi chú nhanh cho ngày này (tự động lưu theo ngày)..."
-        className="w-full flex-1 resize-none rounded bg-dark-surface-container border border-dark-outline-variant p-2.5 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none custom-scroll"
+        className="w-full h-32 resize-none rounded bg-dark-surface-container border border-dark-outline-variant p-2 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none custom-scroll"
       />
     </section>
   );

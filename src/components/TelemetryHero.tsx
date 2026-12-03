@@ -52,10 +52,11 @@ function WeatherIcon({
 export function TelemetryHero() {
   const { authMode, ownerName, weatherConfig, setSettingsOpen } = useFocus();
 
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [now, setNow] = useState<Date | null>(null);
   const [weather, setWeather] = useState<WeatherData | null>(null);
 
   useEffect(() => {
+    setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
@@ -73,15 +74,18 @@ export function TelemetryHero() {
     };
   }, [weatherConfig.city, weatherConfig.lat, weatherConfig.lon]);
 
-  const parts = getVnTimeParts(now);
-  const hh = String(parts.hour).padStart(2, "0");
-  const mm = String(parts.minute).padStart(2, "0");
-  const ss = String(parts.second).padStart(2, "0");
-  const greeting = getGreetingByHour(parts.hour);
-  const weekNum = getIsoWeekNumber(now);
-  const dateText = formatVietnameseDate(now);
-  const yearPct = getYearProgress(now);
-  const dayPct = getDayProgress(now);
+  const parts = now ? getVnTimeParts(now) : null;
+  const hh = parts ? String(parts.hour).padStart(2, "0") : "--";
+  const mm = parts ? String(parts.minute).padStart(2, "0") : "--";
+  const ss = parts ? String(parts.second).padStart(2, "0") : "--";
+  const greeting = parts
+    ? getGreetingByHour(parts.hour)
+    : { text: "Xin chào", icon: "sun" as const };
+  const weekNum = now ? getIsoWeekNumber(now) : "--";
+  const dateText = now ? formatVietnameseDate(now) : "Đang tải ngày...";
+  const yearPct = now ? getYearProgress(now) : 0;
+  const dayPct = now ? getDayProgress(now) : 0;
+  const displayYear = parts ? parts.year : 2026;
 
   const GreetingIcon =
     greeting.icon === "sunrise"
@@ -93,8 +97,8 @@ export function TelemetryHero() {
       : Moon;
 
   return (
-    <section className="md:col-span-2 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <section className="md:col-span-2 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <GreetingIcon className="w-3.5 h-3.5 text-dark-primary shrink-0" />
@@ -105,7 +109,7 @@ export function TelemetryHero() {
               • Tuần {weekNum}
             </span>
           </div>
-          <h1 className="font-headline text-2xl font-semibold text-dark-on-surface tracking-tight">
+          <h1 className="font-headline text-xl font-semibold text-dark-on-surface tracking-tight leading-snug">
             {dateText}
           </h1>
         </div>
@@ -126,19 +130,18 @@ export function TelemetryHero() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            title="Cài đặt & Mở khóa (Ctrl + ,)"
+            title={
+              authMode === "owner"
+                ? "Cài đặt — Chế độ Chủ sở hữu (Ctrl + ,)"
+                : "Cài đặt — Chế độ Thử (Ctrl + ,)"
+            }
             aria-label="Mở cài đặt"
-            className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
+            className="relative w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
           >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                authMode === "owner" ? "bg-success" : "bg-dark-outline"
-              }`}
-            />
-            <span className="font-mono text-[10px] uppercase">
-              {authMode === "owner" ? "OWNER" : "THỬ"}
-            </span>
-            <Settings className="w-3.5 h-3.5" />
+            <Settings className="w-4 h-4" />
+            {authMode === "owner" && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-success" />
+            )}
           </button>
         </div>
       </div>
@@ -148,7 +151,7 @@ export function TelemetryHero() {
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] uppercase text-dark-outline">
-              NĂM {parts.year}
+              NĂM {displayYear}
             </span>
             <span className="font-mono text-[11px] text-success tabular-nums">
               {yearPct}%
@@ -184,19 +187,19 @@ export function TelemetryHero() {
         </div>
       </div>
 
-      {/* Hourly Weather Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded bg-dark-surface-container border border-dark-outline-variant px-3 py-2">
-        <div className="flex items-center gap-2.5 shrink-0">
+      {/* Compact Hourly Weather Strip (borderless, no inner box) */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-dark-outline-variant/60">
+        <div className="flex items-center gap-2 shrink-0">
           <WeatherIcon
             code={weather?.current.weatherCode ?? 2}
-            className="w-5 h-5"
+            className="w-4 h-4 shrink-0"
           />
-          <div className="flex flex-col">
-            <span className="font-mono text-sm text-dark-on-surface tabular-nums leading-tight">
+          <div className="flex flex-col leading-none gap-0.5">
+            <span className="font-mono text-xs text-dark-on-surface tabular-nums">
               {weather ? `${weather.current.temp}°C` : "--°C"} •{" "}
               {weather?.city ?? weatherConfig.city}
             </span>
-            <span className="text-[11px] text-dark-outline leading-tight">
+            <span className="text-[10px] text-dark-outline">
               {weather
                 ? `Ẩm ${weather.current.humidity}% • Gió ${weather.current.windSpeed} km/h`
                 : "Đang tải thời tiết..."}
@@ -204,16 +207,16 @@ export function TelemetryHero() {
           </div>
         </div>
 
-        <div className="hidden sm:block w-px h-8 bg-dark-outline-variant shrink-0" />
+        <div className="hidden sm:block w-px h-6 bg-dark-outline-variant shrink-0" />
 
-        <div className="flex-1 grid grid-cols-6 gap-1 font-mono text-[11px] tabular-nums text-center">
+        <div className="flex-1 grid grid-cols-6 gap-1 font-mono text-[10px] tabular-nums text-center leading-none">
           {(weather?.hourly ?? []).map((slot) => (
             <div
               key={slot.hourLabel}
               className="flex flex-col items-center gap-0.5"
             >
               <span className="text-dark-outline">{slot.hourLabel}</span>
-              <WeatherIcon code={slot.weatherCode} className="w-3.5 h-3.5" />
+              <WeatherIcon code={slot.weatherCode} className="w-3 h-3" />
               <span className="text-dark-on-surface">{slot.temp}°</span>
             </div>
           ))}
