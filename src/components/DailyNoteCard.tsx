@@ -6,6 +6,9 @@ import { useFocus } from "@/components/FocusProvider";
 import { addDays } from "@/lib/date";
 import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
 
+/**
+ * Auto-saving daily markdown/plain note card synced with the active selected date.
+ */
 export function DailyNoteCard() {
   const { authMode, todayDate, noteRefreshTick } = useFocus();
   const [noteDate, setNoteDate] = useState(todayDate);

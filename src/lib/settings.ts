@@ -48,6 +48,9 @@ export async function setSetting<T>(key: string, value: T): Promise<void> {
   );
 }
 
+/**
+ * Merges persisted SQLite settings with environment defaults to return the active app config.
+ */
 export async function getAppConfig(): Promise<AppConfig> {
   const ownerName = await getSetting<string>("owner_name", "Ngọc Đại");
 

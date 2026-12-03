@@ -49,6 +49,9 @@ function WeatherIcon({
   return <Cloud className={`${className} text-dark-secondary`} />;
 }
 
+/**
+ * Top status card showing live Vietnam clock, greeting, weather forecast, and year/day progress.
+ */
 export function TelemetryHero() {
   const { authMode, ownerName, weatherConfig, setSettingsOpen } = useFocus();
 

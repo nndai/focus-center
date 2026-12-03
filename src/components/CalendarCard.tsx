@@ -7,6 +7,9 @@ import { getMonthCalendarGrid, getWeekRange } from "@/lib/date";
 
 const WEEKDAY_HEADERS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
+/**
+ * Monthly calendar card displaying task indicators per day and switching the active selected date.
+ */
 export function CalendarCard() {
   const {
     todayDate,

@@ -26,6 +26,9 @@ export interface GuestStoreData {
 
 const STORAGE_KEY = "focus_center_guest_v1";
 
+/**
+ * Seeds default demo tasks, notes, farm state, and YouTube tracks for guest mode.
+ */
 export function createInitialGuestData(): GuestStoreData {
   const today = getTodayDateStr();
   const yesterday = addDays(today, -1);
@@ -218,6 +221,9 @@ export function createInitialGuestData(): GuestStoreData {
   };
 }
 
+/**
+ * Loads guest workspace data from localStorage, migrating older schemas if needed.
+ */
 export function loadGuestStore(): GuestStoreData {
   if (typeof window === "undefined") {
     return createInitialGuestData();
@@ -259,6 +265,9 @@ export function loadGuestStore(): GuestStoreData {
   }
 }
 
+/**
+ * Persists guest workspace data to localStorage.
+ */
 export function saveGuestStore(data: GuestStoreData): void {
   if (typeof window === "undefined") return;
   try {

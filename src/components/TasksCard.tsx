@@ -20,6 +20,9 @@ function formatShortDate(dateStr: string): string {
   return `${d}/${m}`;
 }
 
+/**
+ * Daily task checklist card supporting inline CRUD, date navigation, and carrying over unfinished tasks.
+ */
 export function TasksCard() {
   const {
     todayDate,

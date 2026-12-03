@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react";
 import { ListMusic, Play, Plus, Trash2, X } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 
+/**
+ * Compact YouTube embed player with a saved playlist modal and AI-triggered playback support.
+ */
 export function YoutubePlayerCard() {
   const {
     youtubeTracks,

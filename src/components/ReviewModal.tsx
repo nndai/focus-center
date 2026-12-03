@@ -9,6 +9,9 @@ import {
 } from "@/lib/analytics-shared";
 import { getMonthRange, getWeekRange } from "@/lib/date";
 
+/**
+ * Weekly/monthly productivity analytics modal with AI review prompt trigger.
+ */
 export function ReviewModal() {
   const {
     reviewOpen,

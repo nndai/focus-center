@@ -165,6 +165,9 @@ function groupTasksByDate(list: Task[]): Record<string, Task[]> {
   return map;
 }
 
+/**
+ * Central React context provider managing owner/guest state, tasks, Pomodoro, farm, YouTube, and modals.
+ */
 export function FocusProvider({ children }: { children: React.ReactNode }) {
   const todayDate = getTodayDateStr();
   const [todayY, todayM] = todayDate.split("-").map(Number);

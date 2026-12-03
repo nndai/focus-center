@@ -12,6 +12,9 @@ const WEEK_LABELS = [
   "Chủ Nhật",
 ];
 
+/**
+ * Builds the owner AI system prompt with Vietnam time, current week map, memories, and formatting rules.
+ */
 export async function buildOwnerSystemPrompt(ownerName: string): Promise<string> {
   const now = new Date();
   const today = getTodayDateStr(now);

@@ -9,6 +9,9 @@ interface Ripple {
   alpha: number;
 }
 
+/**
+ * Subtle interactive dot-matrix canvas background reacting to cursor proximity.
+ */
 export function DotMatrixBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 

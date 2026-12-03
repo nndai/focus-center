@@ -9,6 +9,9 @@ import type { FocusSession, Task } from "@/lib/types";
 export type { AnalyticsReport, DailyBreakdownItem } from "@/lib/analytics-shared";
 export { buildAnalyticsFromRecords };
 
+/**
+ * Queries SQLite tasks and focus sessions for a week or month range and computes the analytics report.
+ */
 export async function computeAnalytics(
   period: "week" | "month",
   anchorDate?: string

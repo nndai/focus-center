@@ -374,6 +374,9 @@ export interface FarmSpriteSheet {
 
 let cachedSheet: FarmSpriteSheet | null = null;
 
+/**
+ * Builds and caches offscreen pixel-art sprites for Milo, animals, trees, and icons.
+ */
 export function getFarmSpriteSheet(): FarmSpriteSheet {
   if (cachedSheet) return cachedSheet;
   cachedSheet = {
@@ -900,6 +903,9 @@ function drawDoorAndWindow(
   }
 }
 
+/**
+ * Draws the chicken coop along the back fence along with any uncollected eggs inside.
+ */
 export function drawChickenCoop(
   ctx: CanvasRenderingContext2D,
   cx: number,

@@ -130,6 +130,9 @@ const RAINDROPS = Array.from({ length: 32 }, (_, i) => ({
   speed: 3.6 + (i % 3) * 0.8,
 }));
 
+/**
+ * Interactive 2D pixel-art farm card featuring Milo AI, 24h linear sky, real-time crops, and animals.
+ */
 export function MiniFarmCard() {
   const { farmState, farmToast, saveFarmSnapshot } = useFocus();
 

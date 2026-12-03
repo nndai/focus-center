@@ -10,6 +10,9 @@ const CITY_PRESETS = [
   { city: "Đà Nẵng", lat: 16.0544, lon: 108.2022 },
 ];
 
+/**
+ * Settings modal for owner authentication, profile name, weather location, Pomodoro durations, and AI config.
+ */
 export function SettingsModal() {
   const {
     settingsOpen,

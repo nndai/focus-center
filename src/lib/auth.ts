@@ -22,6 +22,9 @@ function signPayload(payload: string): string {
     .digest("hex");
 }
 
+/**
+ * Compares the submitted password against OWNER_PASSWORD using timing-safe equality.
+ */
 export function verifyOwnerPassword(inputPassword: string): boolean {
   const expected = getExpectedPassword();
   const a = Buffer.from(inputPassword, "utf8");
@@ -30,6 +33,9 @@ export function verifyOwnerPassword(inputPassword: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * Signs an HMAC-SHA256 owner session token valid for 30 days.
+ */
 export function createOwnerSessionToken(): string {
   const issuedAt = Date.now().toString();
   const nonce = crypto.randomBytes(12).toString("hex");
@@ -38,6 +44,9 @@ export function createOwnerSessionToken(): string {
   return `${payload}.${signature}`;
 }
 
+/**
+ * Validates the signature and expiration timestamp of an owner session token.
+ */
 export function verifyOwnerSessionToken(token: string | undefined): boolean {
   if (!token) return false;
   const parts = token.split(".");
@@ -52,6 +61,9 @@ export function verifyOwnerSessionToken(token: string | undefined): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * Checks whether the current Next.js request carries a valid owner session cookie.
+ */
 export async function isOwnerSession(): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(OWNER_COOKIE_NAME)?.value;

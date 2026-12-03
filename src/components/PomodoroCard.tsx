@@ -31,6 +31,9 @@ function playGentleChime() {
   }
 }
 
+/**
+ * Focus/break Pomodoro timer card with live countdown, session recording, and farm reward triggers.
+ */
 export function PomodoroCard() {
   const {
     pomodoroConfig,

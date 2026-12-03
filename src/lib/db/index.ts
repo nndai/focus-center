@@ -109,6 +109,9 @@ function ensureInitialSeed(db: Database): void {
   }
 }
 
+/**
+ * Persists the in-memory sql.js database buffer atomically to disk.
+ */
 export function saveDatabaseSync(db: Database): void {
   const dbFilePath = getDbFilePath();
   fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
@@ -118,6 +121,9 @@ export function saveDatabaseSync(db: Database): void {
   fs.renameSync(tmpPath, dbFilePath);
 }
 
+/**
+ * Returns the singleton sql.js database instance, initializing schema and migrations on first access.
+ */
 export async function getDb(): Promise<Database> {
   if (!globalThis.__focusCenterDbPromise) {
     globalThis.__focusCenterDbPromise = openDatabase();
@@ -125,6 +131,9 @@ export async function getDb(): Promise<Database> {
   return globalThis.__focusCenterDbPromise;
 }
 
+/**
+ * Executes a parameterized SELECT query and returns all matching rows.
+ */
 export async function queryAll<T extends object>(
   sql: string,
   params: SqlValue[] = []
@@ -143,6 +152,9 @@ export async function queryAll<T extends object>(
   }
 }
 
+/**
+ * Executes a parameterized SELECT query and returns the first matching row or null.
+ */
 export async function queryOne<T extends object>(
   sql: string,
   params: SqlValue[] = []
@@ -151,6 +163,9 @@ export async function queryOne<T extends object>(
   return rows.length > 0 ? rows[0] : null;
 }
 
+/**
+ * Executes a write statement (INSERT/UPDATE/DELETE) and flushes the database to disk.
+ */
 export async function runMutation(
   sql: string,
   params: SqlValue[] = []

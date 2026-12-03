@@ -210,6 +210,9 @@ export function computeGrowthStage(plot: FarmPlot): CropStageIndex {
   return 6;
 }
 
+/**
+ * Returns true when a watered plot is paused at a fertilizer gate (34% or 68%).
+ */
 export function getPlotNeedsFertilizer(plot: FarmPlot): boolean {
   if (plot.stage !== "watered") return false;
   if (plot.growth >= 34 && plot.fertilizedCount < 1) return true;
@@ -217,6 +220,9 @@ export function getPlotNeedsFertilizer(plot: FarmPlot): boolean {
   return false;
 }
 
+/**
+ * Picks an unlocked crop with at least SEEDS_PER_PLOT seeds available, favoring preferredCrop.
+ */
 export function pickPlantableCrop(
   seedBag: SeedBag,
   level: number,
@@ -238,6 +244,9 @@ export function pickPlantableCrop(
   return null;
 }
 
+/**
+ * Chooses Milo's next autonomous farm action based on time of day, weather, and resources.
+ */
 export function decideNextAction(
   state: FarmSimState,
   env: FarmEnv = { hour: 10, minute: 0, isRaining: false },
@@ -361,6 +370,9 @@ export function decideNextAction(
   };
 }
 
+/**
+ * Applies a completed Milo intent immutably to the farm simulation state.
+ */
 export function applyFarmIntent(
   state: FarmSimState,
   intent: FarmIntent,
@@ -722,6 +734,9 @@ function nearestRowCorridor(y: number): number {
   );
 }
 
+/**
+ * Computes corridor waypoints between two farm coordinates while routing around planted plots.
+ */
 export function buildCorridorPath(from: Waypoint, to: Waypoint): Waypoint[] {
   const path: Waypoint[] = [];
   const startInField = isInsidePlotField(from);

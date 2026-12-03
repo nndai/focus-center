@@ -23,6 +23,9 @@ export interface AnalyticsReport {
   unfinishedItems: Task[];
 }
 
+/**
+ * Aggregates task completion, Pomodoro minutes, and daily breakdowns for a given period.
+ */
 export function buildAnalyticsFromRecords(
   period: "week" | "month",
   from: string,

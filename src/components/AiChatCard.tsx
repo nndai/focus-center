@@ -367,6 +367,9 @@ function SimpleMarkdown({ content }: { content: string }) {
   );
 }
 
+/**
+ * AI Assistant chat card with SSE streaming, full Markdown rendering, and silent DB/music tool sync.
+ */
 export function AiChatCard() {
   const {
     authMode,

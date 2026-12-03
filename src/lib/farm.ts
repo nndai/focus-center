@@ -26,6 +26,9 @@ import {
 export { UPGRADE_WOOD_COSTS };
 export type { ParsedFarmState };
 
+/**
+ * Parses and normalizes a raw SQLite `farm_state` row into a typed `ParsedFarmState`.
+ */
 export function parseFarmRow(row: FarmState): ParsedFarmState {
   let plots: FarmPlot[];
   try {
@@ -128,6 +131,9 @@ export function parseFarmRow(row: FarmState): ParsedFarmState {
   };
 }
 
+/**
+ * Loads the persisted farm state from SQLite, seeding the default row if missing.
+ */
 export async function getFarmState(): Promise<ParsedFarmState> {
   const row = await queryOne<FarmState>(
     "SELECT * FROM farm_state WHERE id = 'main'"
@@ -156,6 +162,9 @@ export async function getFarmState(): Promise<ParsedFarmState> {
   return parseFarmRow(row);
 }
 
+/**
+ * Grants weighted random farm rewards (seeds, fertilizer, feed, or rare wood) for completing a task.
+ */
 export async function awardTaskCompletion(
   preferredCrop?: CropType
 ): Promise<{ farm: ParsedFarmState; reward: FarmRewardResult }> {
@@ -183,6 +192,9 @@ export async function awardTaskCompletion(
   return { farm: await getFarmState(), reward };
 }
 
+/**
+ * Grants weighted random farm rewards and restores Milo's energy after a Pomodoro focus session.
+ */
 export async function awardPomodoroCompletion(): Promise<{
   farm: ParsedFarmState;
   reward: FarmRewardResult;
@@ -206,6 +218,9 @@ export async function awardPomodoroCompletion(): Promise<{
   return { farm: await getFarmState(), reward };
 }
 
+/**
+ * Persists a partial farm simulation snapshot back into SQLite.
+ */
 export async function updateFarmState(patch: {
   level?: number;
   seeds?: number;
