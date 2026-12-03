@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.brainstorm
+.ui
+data
+.env
+.env.local
+*.log

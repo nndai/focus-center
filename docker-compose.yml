@@ -1,0 +1,13 @@
+services:
+  focus-center:
+    build: .
+    container_name: focus-center
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_PATH=/app/data/focus-center.db
+    volumes:
+      - ./data:/app/data
