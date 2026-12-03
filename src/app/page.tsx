@@ -1,6 +1,7 @@
 import { AiChatCard } from "@/components/AiChatCard";
 import { CalendarCard } from "@/components/CalendarCard";
 import { DailyNoteCard } from "@/components/DailyNoteCard";
+import { DotMatrixBackground } from "@/components/DotMatrixBackground";
 import { FocusProvider } from "@/components/FocusProvider";
 import { MiniFarmCard } from "@/components/MiniFarmCard";
 import { PomodoroCard } from "@/components/PomodoroCard";
@@ -13,8 +14,9 @@ import { YoutubePlayerCard } from "@/components/YoutubePlayerCard";
 export default function HomePage() {
   return (
     <FocusProvider>
-      <main className="min-h-screen dot-matrix-canvas p-4 flex items-center justify-center">
-        <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <DotMatrixBackground />
+      <main className="relative z-10 h-dvh w-full p-4 flex items-center justify-center overflow-y-auto overflow-x-hidden">
+        <div className="bento-zoom w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
           {/* LEFT COLUMN (7 cols): Telemetry, Tasks, Calendar, YouTube, Daily Note, Farm Đại-01 */}
           <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3 content-stretch">
             <TelemetryHero />
