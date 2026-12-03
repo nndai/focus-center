@@ -24,7 +24,7 @@ describe("Portable SQLite (sql.js) layer", () => {
       "SELECT * FROM farm_state WHERE id = 'main'"
     );
     expect(farm).not.toBeNull();
-    expect(farm?.name).toBe("Đại-01");
+    expect(farm?.name).toBe("Milo");
     expect(farm?.level).toBe(1);
     expect(fs.existsSync(testDbPath)).toBe(true);
   });

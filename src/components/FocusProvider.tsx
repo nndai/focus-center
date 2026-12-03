@@ -19,10 +19,18 @@ import {
   saveGuestStore,
   type GuestStoreData,
 } from "@/lib/guest-store";
+import {
+  rollPomodoroReward,
+  rollTaskReward,
+  totalSeedsInBag,
+} from "@/lib/farm-engine";
 import type {
+  FarmAnimal,
+  FarmEgg,
   FarmPlot,
   FocusSession,
   ParsedFarmState,
+  SeedBag,
   Task,
   YoutubeTrack,
 } from "@/lib/types";
@@ -117,11 +125,17 @@ interface FocusContextValue {
   saveFarmSnapshot: (patch: {
     level: number;
     seeds: number;
-    water: number;
+    feed: number;
+    fertilizer: number;
     wood: number;
     food: number;
     energy: number;
     plots: FarmPlot[];
+    animals: FarmAnimal[];
+    eggs: FarmEgg[];
+    seedBag: SeedBag;
+    compostProgress: number;
+    lastTickAt: string;
   }) => Promise<void>;
   addYoutubeTrack: (
     url: string,
@@ -436,16 +450,17 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
         });
         if (res.ok) {
           const d = await res.json();
-          if (d.farmReward) {
-            showToast(`+${d.farmReward.seeds} Hạt giống, +${d.farmReward.wood} Gỗ cho Đại-01`);
+          if (d.farmReward?.summaryText) {
+            showToast(d.farmReward.summaryText);
           }
           if (d.farm) setOwnerFarm(d.farm);
         }
         await refreshOwnerTasks(selectedDate, calendarMonth);
       } else {
         const now = new Date().toISOString();
-        let rewarded = false;
+        let rewardText: string | null = null;
         updateGuest((prev) => {
+          let rewarded = false;
           const nextTasks = prev.tasks.map((t) => {
             if (t.id !== task.id) return t;
             const willReward = nextStatus === "done" && t.reward_claimed === 0;
@@ -457,18 +472,29 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
               completed_at: nextStatus === "done" ? now : null,
             };
           });
-          const nextFarm = rewarded
-            ? {
-                ...prev.farm,
-                seeds: prev.farm.seeds + 1,
-                wood: prev.farm.wood + 1,
-                updated_at: now,
-              }
-            : prev.farm;
+          if (!rewarded) {
+            return { ...prev, tasks: nextTasks };
+          }
+          const reward = rollTaskReward(prev.farm.level);
+          rewardText = reward.summaryText;
+          const nextBag = { ...prev.farm.seedBag };
+          if (reward.seeds) {
+            nextBag[reward.seeds.crop] =
+              (nextBag[reward.seeds.crop] ?? 0) + reward.seeds.amount;
+          }
+          const nextFarm: ParsedFarmState = {
+            ...prev.farm,
+            seedBag: nextBag,
+            seeds: totalSeedsInBag(nextBag),
+            wood: prev.farm.wood + (reward.wood ?? 0),
+            fertilizer: (prev.farm.fertilizer ?? 0) + (reward.fertilizer ?? 0),
+            feed: (prev.farm.feed ?? 0) + (reward.feed ?? 0),
+            updated_at: now,
+          };
           return { ...prev, tasks: nextTasks, farm: nextFarm };
         });
-        if (rewarded) {
-          showToast("+1 Hạt giống, +1 Gỗ cho Đại-01");
+        if (rewardText) {
+          showToast(rewardText);
         }
       }
     },
@@ -602,11 +628,12 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
           const d = await res.json();
           setOwnerTodayFocusCount(d.todayFocusCount ?? 0);
           if (d.farm) setOwnerFarm(d.farm);
-          if (d.farmReward) {
-            showToast(`+${d.farmReward.water} Nước, +${d.farmReward.energy} NL cho Đại-01`);
+          if (d.farmReward?.summaryText) {
+            showToast(d.farmReward.summaryText);
           }
         }
       } else {
+        let rewardText: string | null = null;
         updateGuest((prev) => {
           const session: FocusSession = {
             id: `guest-fs-${Date.now()}`,
@@ -617,23 +644,30 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
             started_at: startedAt,
             ended_at: endedAt,
           };
-          const nextFarm =
-            mode === "focus"
-              ? {
-                  ...prev.farm,
-                  water: prev.farm.water + 1,
-                  energy: Math.min(100, prev.farm.energy + 15),
-                  updated_at: endedAt,
-                }
-              : prev.farm;
+          if (mode !== "focus") {
+            return {
+              ...prev,
+              focusSessions: [...prev.focusSessions, session],
+            };
+          }
+          const reward = rollPomodoroReward();
+          rewardText = reward.summaryText;
+          const nextFarm: ParsedFarmState = {
+            ...prev.farm,
+            feed: (prev.farm.feed ?? 0) + (reward.feed ?? 1),
+            fertilizer: (prev.farm.fertilizer ?? 0) + (reward.fertilizer ?? 0),
+            wood: prev.farm.wood + (reward.wood ?? 0),
+            energy: Math.min(100, prev.farm.energy + (reward.energy ?? 15)),
+            updated_at: endedAt,
+          };
           return {
             ...prev,
             focusSessions: [...prev.focusSessions, session],
             farm: nextFarm,
           };
         });
-        if (mode === "focus") {
-          showToast("+1 Nước, +15 NL cho Đại-01");
+        if (rewardText) {
+          showToast(rewardText);
         }
       }
     },
@@ -644,11 +678,17 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     async (patch: {
       level: number;
       seeds: number;
-      water: number;
+      feed: number;
+      fertilizer: number;
       wood: number;
       food: number;
       energy: number;
       plots: FarmPlot[];
+      animals: FarmAnimal[];
+      eggs: FarmEgg[];
+      seedBag: SeedBag;
+      compostProgress: number;
+      lastTickAt: string;
     }) => {
       if (authMode === "owner") {
         const res = await fetch("/api/farm", {

@@ -6,6 +6,7 @@ import { getTodayDateStr } from "@/lib/date";
 import { queryOne, runMutation } from "@/lib/db";
 import { awardPomodoroCompletion } from "@/lib/farm";
 import { getAppConfig } from "@/lib/settings";
+import type { FarmRewardResult } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -62,11 +63,12 @@ export async function POST(request: Request) {
       [id, today, mode, duration_sec, completed ? 1 : 0, started_at, ended_at]
     );
 
-    let farmReward: { water: number; energy: number } | null = null;
+    let farmReward: FarmRewardResult | null = null;
     let farm = null;
     if (mode === "focus" && completed) {
-      farmReward = { water: 1, energy: 15 };
-      farm = await awardPomodoroCompletion();
+      const awarded = await awardPomodoroCompletion();
+      farmReward = awarded.reward;
+      farm = awarded.farm;
     }
 
     const countRow = await queryOne<{ cnt: number }>(
