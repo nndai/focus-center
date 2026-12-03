@@ -6,31 +6,109 @@ import { useFocus } from "@/components/FocusProvider";
 import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
 import type { ChatMessage } from "@/lib/types";
 
-function renderInlineMarkdown(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return (
-        <strong key={idx} className="font-semibold text-dark-on-surface">
-          {part.slice(2, -2)}
-        </strong>
+const INLINE_COLOR_CLASSES: Record<string, string> = {
+  green: "text-emerald-400",
+  red: "text-rose-400",
+  amber: "text-amber-300",
+  blue: "text-sky-400",
+  purple: "text-violet-400",
+};
+
+const INLINE_TOKEN_RE =
+  /:(green|red|amber|blue|purple)\[([^\]]+)\]|`([^`]+)`|\*\*\*((?:(?!\*\*\*).)+)\*\*\*|\*\*((?:(?!\*\*).)+)\*\*|\*([^*]+)\*/g;
+
+function renderInlineMarkdown(
+  text: string,
+  allowColor = true
+): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let key = 0;
+
+  for (const match of text.matchAll(INLINE_TOKEN_RE)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      nodes.push(
+        <React.Fragment key={key++}>
+          {text.slice(lastIndex, idx)}
+        </React.Fragment>
       );
     }
-    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      return (
+
+    const [
+      full,
+      colorName,
+      colorInner,
+      codeInner,
+      boldItalicInner,
+      boldInner,
+      italicInner,
+    ] = match;
+
+    if (colorName && colorInner !== undefined) {
+      if (allowColor && INLINE_COLOR_CLASSES[colorName]) {
+        nodes.push(
+          <span key={key++} className={INLINE_COLOR_CLASSES[colorName]}>
+            {renderInlineMarkdown(colorInner, false)}
+          </span>
+        );
+      } else {
+        // Disallow nesting a second color inside an already-colored span
+        nodes.push(
+          <React.Fragment key={key++}>
+            {renderInlineMarkdown(colorInner, false)}
+          </React.Fragment>
+        );
+      }
+    } else if (codeInner !== undefined) {
+      nodes.push(
         <code
-          key={idx}
+          key={key++}
           className="font-mono text-[11px] px-1 py-0.5 rounded bg-dark-surface-container-lowest text-dark-primary"
         >
-          {part.slice(1, -1)}
+          {codeInner}
         </code>
       );
+    } else if (boldItalicInner !== undefined) {
+      nodes.push(
+        <strong
+          key={key++}
+          className={
+            allowColor ? "font-semibold text-dark-on-surface" : "font-semibold"
+          }
+        >
+          <em>{renderInlineMarkdown(boldItalicInner, allowColor)}</em>
+        </strong>
+      );
+    } else if (boldInner !== undefined) {
+      nodes.push(
+        <strong
+          key={key++}
+          className={
+            allowColor ? "font-semibold text-dark-on-surface" : "font-semibold"
+          }
+        >
+          {renderInlineMarkdown(boldInner, allowColor)}
+        </strong>
+      );
+    } else if (italicInner !== undefined) {
+      nodes.push(
+        <em key={key++}>{renderInlineMarkdown(italicInner, allowColor)}</em>
+      );
+    } else {
+      nodes.push(<React.Fragment key={key++}>{full}</React.Fragment>);
     }
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={idx}>{part.slice(1, -1)}</em>;
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
+
+    lastIndex = idx + full.length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(
+      <React.Fragment key={key++}>{text.slice(lastIndex)}</React.Fragment>
+    );
+  }
+
+  return nodes;
 }
 
 function SimpleMarkdown({ content }: { content: string }) {
