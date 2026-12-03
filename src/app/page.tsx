@@ -1,6 +1,7 @@
 import { CalendarCard } from "@/components/CalendarCard";
 import { DailyNoteCard } from "@/components/DailyNoteCard";
 import { FocusProvider } from "@/components/FocusProvider";
+import { MiniFarmCard } from "@/components/MiniFarmCard";
 import { PomodoroCard } from "@/components/PomodoroCard";
 import { ReviewModal } from "@/components/ReviewModal";
 import { SettingsModal } from "@/components/SettingsModal";
@@ -20,11 +21,7 @@ export default function HomePage() {
             <CalendarCard />
             <YoutubePlayerCard />
             <DailyNoteCard />
-            <section className="md:col-span-2 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5">
-              <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-                NÔNG TRẠI TỰ HÀNH • ĐẠI-01 (Đang hoàn thiện)
-              </h2>
-            </section>
+            <MiniFarmCard />
           </div>
 
           {/* RIGHT COLUMN (5 cols): Pomodoro + AI Assistant */}

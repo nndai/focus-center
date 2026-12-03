@@ -14,9 +14,9 @@
 - [x] Verify (`typecheck`, `test`, `build`) & merge vào `main`
 
 ## Branch 3: `feat/mini-farm-dai01`
-- [ ] Autonomous Mini-Farm Engine (`src/lib/farm-engine.ts`) + Unit Tests
-- [ ] Canvas 2D UI (`src/components/MiniFarmCard.tsx`)
-- [ ] Verify (`typecheck`, `test`, `build`) & merge vào `main`
+- [x] Autonomous Mini-Farm Engine (`src/lib/farm-engine.ts`) + Unit Tests
+- [x] Canvas 2D UI (`src/components/MiniFarmCard.tsx`)
+- [x] Verify (`typecheck`, `test`, `build`) & merge vào `main`
 
 ## Branch 4: `feat/ai-personal-assistant`
 - [ ] OpenAI-compatible AI Chat API + Silent DB CRUD Tools + Tests
