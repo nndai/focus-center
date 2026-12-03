@@ -1,5 +1,10 @@
 import { addDays, getTodayDateStr, getWeekRange } from "@/lib/date";
-import { createInitialFarmPlots } from "@/lib/db/schema";
+import {
+  createInitialFarmAnimals,
+  createInitialFarmEggs,
+  createInitialFarmPlots,
+  createInitialSeedBag,
+} from "@/lib/db/schema";
 import type {
   ChatMessage,
   DailyNote,
@@ -158,16 +163,24 @@ export function createInitialGuestData(): GuestStoreData {
     },
   ];
 
+  const seedBag = createInitialSeedBag();
   const farm: ParsedFarmState = {
     id: "main",
-    name: "Đại-01",
+    name: "Milo",
     level: 1,
-    seeds: 3,
-    water: 3,
+    seeds: 14,
+    water: 0,
+    feed: 3,
+    fertilizer: 2,
     wood: 2,
     food: 2,
     energy: 82,
     plots: createInitialFarmPlots(),
+    animals: createInitialFarmAnimals(),
+    eggs: createInitialFarmEggs(),
+    seedBag,
+    compost_progress: 0,
+    last_tick_at: now,
     updated_at: now,
   };
 
@@ -221,6 +234,24 @@ export function loadGuestStore(): GuestStoreData {
       const init = createInitialGuestData();
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
       return init;
+    }
+    if (
+      !Array.isArray(parsed.farm.animals) ||
+      parsed.farm.feed === undefined ||
+      !parsed.farm.seedBag ||
+      parsed.farm.fertilizer === undefined
+    ) {
+      parsed.farm.name = "Milo";
+      parsed.farm.feed = parsed.farm.feed ?? 3;
+      parsed.farm.fertilizer = parsed.farm.fertilizer ?? 2;
+      parsed.farm.seedBag = parsed.farm.seedBag ?? createInitialSeedBag();
+      parsed.farm.compost_progress = parsed.farm.compost_progress ?? 0;
+      parsed.farm.last_tick_at =
+        parsed.farm.last_tick_at ?? new Date().toISOString();
+      parsed.farm.animals = createInitialFarmAnimals();
+      parsed.farm.eggs = createInitialFarmEggs();
+      parsed.farm.plots = createInitialFarmPlots();
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
     }
     return parsed;
   } catch {

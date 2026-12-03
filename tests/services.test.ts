@@ -31,15 +31,17 @@ describe("Farm, Analytics & Settings services", () => {
     expect(name).toBe("Đại Dev");
   });
 
-  it("awards seeds+wood for tasks and water+energy for pomodoro", async () => {
+  it("awards weighted random task and pomodoro rewards", async () => {
     const initial = await getFarmState();
-    const afterTask = await awardTaskCompletion();
-    expect(afterTask.seeds).toBe(initial.seeds + 1);
-    expect(afterTask.wood).toBe(initial.wood + 1);
+    const { farm: afterTask, reward: taskReward } = await awardTaskCompletion("wheat");
+    expect(afterTask.seeds).toBe(initial.seeds + (taskReward.seeds?.amount ?? 0));
+    expect(afterTask.wood).toBe(initial.wood + (taskReward.wood ?? 0));
 
-    const afterPomo = await awardPomodoroCompletion();
-    expect(afterPomo.water).toBe(afterTask.water + 1);
-    expect(afterPomo.energy).toBe(Math.min(100, afterTask.energy + 15));
+    const { farm: afterPomo, reward: pomoReward } = await awardPomodoroCompletion();
+    expect(afterPomo.feed).toBe(afterTask.feed + (pomoReward.feed ?? 0));
+    expect(afterPomo.energy).toBe(
+      Math.min(100, afterTask.energy + (pomoReward.energy ?? 15))
+    );
   });
 
   it("computes accurate weekly and monthly analytics", async () => {

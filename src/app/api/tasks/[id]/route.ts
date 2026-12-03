@@ -5,7 +5,7 @@ import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { queryOne, runMutation } from "@/lib/db";
 import { awardTaskCompletion } from "@/lib/farm";
-import type { Task } from "@/lib/types";
+import type { FarmRewardResult, Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -92,15 +92,16 @@ export async function PATCH(
 
     let nextRewardClaimed = existing.reward_claimed;
     let nextCompletedAt = existing.completed_at;
-    let farmReward: { seeds: number; wood: number } | null = null;
+    let farmReward: FarmRewardResult | null = null;
     let farm = null;
 
     if (nextStatus === "done" && existing.status !== "done") {
       nextCompletedAt = now;
       if (existing.reward_claimed === 0) {
         nextRewardClaimed = 1;
-        farmReward = { seeds: 1, wood: 1 };
-        farm = await awardTaskCompletion();
+        const awarded = await awardTaskCompletion();
+        farmReward = awarded.reward;
+        farm = awarded.farm;
       }
     } else if (nextStatus === "todo" && existing.status === "done") {
       nextCompletedAt = null;

@@ -1,4 +1,4 @@
-import type { FarmPlot } from "@/lib/types";
+import type { FarmAnimal, FarmEgg, FarmPlot, SeedBag } from "@/lib/types";
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS tasks (
@@ -48,14 +48,21 @@ CREATE INDEX IF NOT EXISTS idx_focus_date ON focus_sessions(session_date);
 
 CREATE TABLE IF NOT EXISTS farm_state (
   id TEXT PRIMARY KEY,
-  name TEXT NOT NULL DEFAULT 'Đại-01',
+  name TEXT NOT NULL DEFAULT 'Milo',
   level INTEGER NOT NULL DEFAULT 1,
-  seeds INTEGER NOT NULL DEFAULT 3,
-  water INTEGER NOT NULL DEFAULT 3,
+  seeds INTEGER NOT NULL DEFAULT 14,
+  water INTEGER NOT NULL DEFAULT 0,
+  feed INTEGER NOT NULL DEFAULT 3,
+  fertilizer INTEGER NOT NULL DEFAULT 2,
   wood INTEGER NOT NULL DEFAULT 2,
   food INTEGER NOT NULL DEFAULT 2,
   energy INTEGER NOT NULL DEFAULT 80,
   plots_json TEXT NOT NULL,
+  animals_json TEXT NOT NULL DEFAULT '[]',
+  eggs_json TEXT NOT NULL DEFAULT '[]',
+  seed_bag_json TEXT NOT NULL DEFAULT '{}',
+  compost_progress REAL NOT NULL DEFAULT 0,
+  last_tick_at TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 
@@ -84,12 +91,52 @@ CREATE TABLE IF NOT EXISTS app_settings (
 );
 `;
 
+export function createInitialSeedBag(): SeedBag {
+  return {
+    wheat: 10,
+    carrot: 4,
+    tomato: 0,
+    strawberry: 0,
+    sunflower: 0,
+    pumpkin: 0,
+  };
+}
+
 export function createInitialFarmPlots(): FarmPlot[] {
   return Array.from({ length: 8 }, (_, index) => ({
     index,
     stage: index === 0 ? "watered" : "empty",
-    crop: "wheat",
-    growth: index === 0 ? 40 : 0,
+    crop: index % 2 === 0 ? "wheat" : "carrot",
+    growth: index === 0 ? 45 : 0,
+    growthStage: index === 0 ? 3 : 0,
+    fertilizedCount: index === 0 ? 1 : 0,
     unlocked: index < 4,
   }));
+}
+
+export function createInitialFarmAnimals(): FarmAnimal[] {
+  return [
+    {
+      id: "chicken-1",
+      kind: "chicken",
+      stage: "adult",
+      growth: 100,
+      energy: 75,
+      eggProgress: 0,
+      lastEggDate: null,
+    },
+    {
+      id: "duck-1",
+      kind: "duck",
+      stage: "chick",
+      growth: 45,
+      energy: 75,
+      eggProgress: 0,
+      lastEggDate: null,
+    },
+  ];
+}
+
+export function createInitialFarmEggs(): FarmEgg[] {
+  return [];
 }
