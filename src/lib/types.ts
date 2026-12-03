@@ -63,6 +63,12 @@ export interface FarmState {
   updated_at: string;
 }
 
+export interface ParsedFarmState extends Omit<FarmState, "plots_json"> {
+  plots: FarmPlot[];
+}
+
+export const UPGRADE_WOOD_COSTS = [0, 4, 8, 14, 22] as const;
+
 export interface MemoryItem {
   id: string;
   content: string;
