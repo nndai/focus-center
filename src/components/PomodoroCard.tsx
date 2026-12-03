@@ -90,7 +90,7 @@ export function PomodoroCard() {
             {
               body:
                 mode === "focus"
-                  ? "+1 Nước & +15 Năng lượng cho nông trại Đại-01."
+                  ? "Đã thưởng Cám, Phân bón & +15 NL cho nông trại Milo."
                   : "Bấm Bắt đầu cho phiên tiếp theo.",
             }
           );
@@ -305,7 +305,7 @@ export function PomodoroCard() {
             Đã xong {todayFocusCount} phiên hôm nay
           </span>
           <span className="font-mono text-[11px] text-dark-outline">
-            +1 Nước • +15 NL khi xong
+            +Cám • +Phân • +15 NL khi xong
           </span>
         </div>
       </div>
