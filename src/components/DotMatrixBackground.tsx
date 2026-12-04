@@ -29,7 +29,7 @@ export function DotMatrixBackground() {
     let height = 0;
     let rectLeft = 0;
     let rectTop = 0;
-    const spacing = 22;
+    const spacing = 14;
     const mouse = { x: -9999, y: -9999, active: false };
     const ripples: Ripple[] = [];
     let rafId = 0;
@@ -94,34 +94,34 @@ export function DotMatrixBackground() {
       const rows = Math.ceil(height / spacing) + 1;
 
       for (let r = 0; r < rows; r++) {
-        const y = r * spacing + 11;
+        const y = r * spacing + 7;
         for (let c = 0; c < cols; c++) {
-          const x = c * spacing + 11;
+          const x = c * spacing + 7;
 
           // Subtle diagonal ambient wave
           const wave = reducedMotion
             ? 0
             : (Math.sin(x * 0.01 + y * 0.008 - t * 0.9) + 1) * 0.5;
-          let alpha = 0.09 + wave * 0.06;
-          let radius = 0.95 + wave * 0.12;
-          let rCol = 74;
-          let gCol = 222;
-          let bCol = 128;
+          let alpha = 0.25 + wave * 0.08;
+          let radius = 1.1 + wave * 0.1;
+          let rCol = 104;
+          let gCol = 114;
+          let bCol = 144;
 
-          // Gentle cursor proximity highlight
+          // Gentle cursor proximity highlight (slate -> #4F8BFF True Dark blue)
           if (mouse.active) {
             const dx = x - mouse.x;
             const dy = y - mouse.y;
             const distSq = dx * dx + dy * dy;
-            const maxDist = 95;
+            const maxDist = 105;
             if (distSq < maxDist * maxDist) {
               const dist = Math.sqrt(distSq);
               const boost = 1 - dist / maxDist;
-              alpha += boost * 0.32;
-              radius += boost * 0.45;
-              rCol = Math.round(74 + (134 - 74) * boost);
-              gCol = Math.round(222 + (239 - 222) * boost);
-              bCol = Math.round(128 + (172 - 128) * boost);
+              alpha += boost * 0.45;
+              radius += boost * 0.6;
+              rCol = Math.round(104 + (79 - 104) * boost);
+              gCol = Math.round(114 + (139 - 114) * boost);
+              bCol = Math.round(144 + (255 - 144) * boost);
             }
           }
 
@@ -140,7 +140,7 @@ export function DotMatrixBackground() {
             }
           }
 
-          ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${Math.min(0.6, alpha)})`;
+          ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${Math.min(0.95, alpha)})`;
           ctx.beginPath();
           ctx.arc(x, y, radius, 0, Math.PI * 2);
           ctx.fill();
@@ -167,7 +167,7 @@ export function DotMatrixBackground() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-0 w-full h-full pointer-events-none z-0"
+      className="fixed inset-0 w-full h-full bg-[#050507] pointer-events-none z-0"
     />
   );
 }

@@ -83,14 +83,14 @@ export function TasksCard() {
   }
 
   return (
-    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col justify-between gap-2">
+    <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col justify-between gap-2">
       <div className="flex flex-col gap-2 min-h-0">
         <header className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="font-mono text-[11px] uppercase text-dark-outline">
               NHIỆM VỤ
             </h2>
-            <span className="font-mono text-[11px] text-dark-primary tabular-nums">
+            <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-dark-primary/10 text-dark-primary tabular-nums">
               {doneCount}/{totalCount}
             </span>
             <div className="flex items-center gap-0.5 ml-1">
@@ -98,7 +98,7 @@ export function TasksCard() {
                 type="button"
                 onClick={() => setSelectedDate(addDays(selectedDate, -1))}
                 aria-label="Ngày trước"
-                className="w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-outline hover:text-dark-primary"
+                className="w-5 h-5 rounded btn-icon flex items-center justify-center"
               >
                 <ChevronLeft className="w-3 h-3" />
               </button>
@@ -117,7 +117,7 @@ export function TasksCard() {
                 type="button"
                 onClick={() => setSelectedDate(addDays(selectedDate, 1))}
                 aria-label="Ngày sau"
-                className="w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-outline hover:text-dark-primary"
+                className="w-5 h-5 rounded btn-icon flex items-center justify-center"
               >
                 <ChevronRight className="w-3 h-3" />
               </button>
@@ -127,7 +127,7 @@ export function TasksCard() {
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface text-xs hover:border-dark-primary hover:text-dark-primary transition-colors shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded btn-secondary text-xs transition-colors shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Thêm</span>
@@ -148,7 +148,7 @@ export function TasksCard() {
               <button
                 type="button"
                 onClick={carryAllYesterday}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container-high border border-dark-primary/50 text-[11px] text-dark-primary hover:bg-dark-primary hover:text-dark-on-primary transition-colors shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded btn-primary text-[11px] transition-colors shrink-0"
               >
                 <span>Dời sang hôm nay</span>
                 <ArrowRight className="w-3 h-3" />
@@ -196,7 +196,7 @@ export function TasksCard() {
             />
             <button
               type="submit"
-              className="px-2.5 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary shrink-0"
+              className="px-2.5 py-1.5 rounded btn-primary text-xs shrink-0"
             >
               Lưu
             </button>
@@ -204,7 +204,7 @@ export function TasksCard() {
         )}
 
         {/* Task List */}
-        <div className="flex flex-col gap-1.5 max-h-[124px] overflow-y-auto custom-scroll pr-1">
+        <div className="flex flex-col gap-0.5 max-h-[132px] overflow-y-auto custom-scroll pr-1">
           {tasksForSelectedDate.length === 0 ? (
             <p className="text-xs text-dark-outline py-3 text-center">
               Chưa có nhiệm vụ cho ngày {formatShortDate(selectedDate)}.
@@ -253,14 +253,14 @@ export function TasksCard() {
               return (
                 <div
                   key={task.id}
-                  className="flex items-center justify-between gap-2 group"
+                  className="flex items-center justify-between gap-2 group px-2 py-1 -mx-1 rounded-md hover:bg-dark-surface-container/80 transition-colors"
                 >
                   <label className="inline-flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
                     <input
                       type="checkbox"
                       checked={isDone}
                       onChange={() => toggleTask(task)}
-                      className="w-4 h-4 rounded-sm bg-dark-surface-container border border-dark-outline text-success focus:ring-dark-primary focus:ring-offset-0 shrink-0 accent-[#73DACA]"
+                      className="w-4 h-4 rounded-sm bg-dark-surface-container border border-dark-outline text-success focus:ring-dark-primary focus:ring-offset-0 shrink-0 accent-[#22C55E]"
                     />
                     <span
                       className={`text-sm truncate transition-colors ${

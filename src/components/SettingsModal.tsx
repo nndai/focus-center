@@ -132,7 +132,7 @@ export function SettingsModal() {
             type="button"
             onClick={() => setSettingsOpen(false)}
             aria-label="Đóng cài đặt"
-            className="w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary"
+            className="w-8 h-8 rounded btn-icon flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -172,7 +172,7 @@ export function SettingsModal() {
                 <button
                   type="submit"
                   disabled={authBusy}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-primary text-dark-on-primary text-sm font-medium hover:bg-dark-secondary disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded btn-primary text-sm disabled:opacity-50"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   <span>{authBusy ? "Đang mở..." : "Mở khóa"}</span>
@@ -190,7 +190,7 @@ export function SettingsModal() {
               <button
                 type="button"
                 onClick={lockToGuest}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-surface-container-high border border-dark-outline-variant text-xs text-dark-on-surface hover:border-dark-primary"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded btn-secondary text-xs"
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>Khóa lại</span>
@@ -228,7 +228,7 @@ export function SettingsModal() {
                       setLatInput(String(p.lat));
                       setLonInput(String(p.lon));
                     }}
-                    className="px-2 py-0.5 rounded bg-dark-surface-container-high border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary"
+                    className="px-2.5 py-0.5 rounded btn-secondary text-[11px]"
                   >
                     {p.city}
                   </button>
@@ -313,7 +313,7 @@ export function SettingsModal() {
               <button
                 type="submit"
                 disabled={saveBusy}
-                className="px-4 py-1.5 rounded bg-dark-primary text-dark-on-primary text-sm font-medium hover:bg-dark-secondary disabled:opacity-50"
+                className="px-4 py-1.5 rounded btn-primary text-sm disabled:opacity-50"
               >
                 {saveBusy ? "Đang lưu..." : "Lưu cài đặt"}
               </button>

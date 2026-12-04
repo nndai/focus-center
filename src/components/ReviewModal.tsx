@@ -105,10 +105,10 @@ export function ReviewModal() {
               <button
                 type="button"
                 onClick={() => setPeriod("week")}
-                className={`px-2.5 py-1 rounded text-xs font-mono ${
+                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-colors ${
                   period === "week"
                     ? "bg-dark-primary text-dark-on-primary"
-                    : "text-dark-on-surface-variant"
+                    : "text-dark-on-surface-variant hover:text-dark-on-surface"
                 }`}
               >
                 Tuần này
@@ -116,10 +116,10 @@ export function ReviewModal() {
               <button
                 type="button"
                 onClick={() => setPeriod("month")}
-                className={`px-2.5 py-1 rounded text-xs font-mono ${
+                className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-colors ${
                   period === "month"
                     ? "bg-dark-primary text-dark-on-primary"
-                    : "text-dark-on-surface-variant"
+                    : "text-dark-on-surface-variant hover:text-dark-on-surface"
                 }`}
               >
                 Tháng này
@@ -129,7 +129,7 @@ export function ReviewModal() {
               type="button"
               onClick={() => setReviewOpen(false)}
               aria-label="Đóng báo cáo"
-              className="w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary"
+              className="w-8 h-8 rounded btn-icon flex items-center justify-center"
             >
               <X className="w-4 h-4" />
             </button>
@@ -237,7 +237,7 @@ export function ReviewModal() {
             <button
               type="button"
               onClick={handleAskAi}
-              className="w-full inline-flex items-center justify-center gap-2 py-2 px-4 rounded bg-dark-primary text-dark-on-primary text-sm font-medium hover:bg-dark-secondary transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded btn-primary text-sm transition-colors"
             >
               <Sparkles className="w-4 h-4" />
               <span>Nhờ AI phân tích &amp; gợi ý</span>

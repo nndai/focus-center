@@ -100,7 +100,7 @@ export function TelemetryHero() {
       : Moon;
 
   return (
-    <section className="md:col-span-2 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2.5">
+    <section className="md:col-span-2 bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -139,9 +139,9 @@ export function TelemetryHero() {
                 : "Cài đặt — Chế độ Thử (Ctrl + ,)"
             }
             aria-label="Mở cài đặt"
-            className="relative w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
+            className="group relative w-8 h-8 rounded btn-icon flex items-center justify-center"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
             {authMode === "owner" && (
               <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-success" />
             )}
@@ -165,7 +165,7 @@ export function TelemetryHero() {
               className="h-full rounded-full bg-gradient-to-r from-dark-primary to-success relative flex items-center justify-end"
               style={{ width: `${yearPct}%` }}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_5px_rgba(115,218,202,0.9)]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(34,197,94,0.9)]" />
             </div>
           </div>
         </div>
@@ -184,21 +184,21 @@ export function TelemetryHero() {
               className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end"
               style={{ width: `${dayPct}%` }}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_5px_rgba(125,207,255,0.9)]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(56,189,248,0.9)]" />
             </div>
           </div>
         </div>
       </div>
 
-      {/* Compact Hourly Weather Strip (borderless, no inner box) */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-dark-outline-variant/60">
+      {/* Compact Hourly Weather Strip */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 rounded-md bg-dark-surface-container border border-dark-outline-variant px-3 py-2">
         <div className="flex items-center gap-2 shrink-0">
           <WeatherIcon
             code={weather?.current.weatherCode ?? 2}
             className="w-4 h-4 shrink-0"
           />
           <div className="flex flex-col leading-none gap-0.5">
-            <span className="font-mono text-xs text-dark-on-surface tabular-nums">
+            <span className="font-mono text-xs font-medium text-dark-on-surface tabular-nums">
               {weather ? `${weather.current.temp}°C` : "--°C"} •{" "}
               {weather?.city ?? weatherConfig.city}
             </span>
@@ -220,7 +220,15 @@ export function TelemetryHero() {
             >
               <span className="text-dark-outline">{slot.hourLabel}</span>
               <WeatherIcon code={slot.weatherCode} className="w-3 h-3" />
-              <span className="text-dark-on-surface">{slot.temp}°</span>
+              <span
+                className={
+                  slot.weatherCode >= 51
+                    ? "text-dark-tertiary font-medium"
+                    : "text-dark-on-surface"
+                }
+              >
+                {slot.temp}°
+              </span>
             </div>
           ))}
         </div>

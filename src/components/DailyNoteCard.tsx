@@ -81,7 +81,7 @@ export function DailyNoteCard() {
   const shortDate = noteDate.slice(5).split("-").reverse().join("/");
 
   return (
-    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2">
+    <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2">
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <h2 className="font-mono text-[11px] uppercase text-dark-outline">
@@ -92,17 +92,17 @@ export function DailyNoteCard() {
               type="button"
               onClick={() => setNoteDate(addDays(noteDate, -1))}
               aria-label="Ghi chú ngày trước"
-              className="w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-outline hover:text-dark-primary"
+              className="w-5 h-5 rounded btn-icon flex items-center justify-center"
             >
               <ChevronLeft className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={() => setNoteDate(todayDate)}
-              className={`px-1.5 py-0.5 rounded font-mono text-[10px] border ${
+              className={`px-1.5 py-0.5 rounded font-mono text-[10px] border transition-colors ${
                 isToday
                   ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
-                  : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant"
+                  : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
               }`}
             >
               {isToday ? "HÔM NAY" : shortDate}
@@ -111,7 +111,7 @@ export function DailyNoteCard() {
               type="button"
               onClick={() => setNoteDate(addDays(noteDate, 1))}
               aria-label="Ghi chú ngày sau"
-              className="w-5 h-5 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-outline hover:text-dark-primary"
+              className="w-5 h-5 rounded btn-icon flex items-center justify-center"
             >
               <ChevronRight className="w-3 h-3" />
             </button>
@@ -136,7 +136,7 @@ export function DailyNoteCard() {
         value={content}
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Ghi chú nhanh cho ngày này (tự động lưu theo ngày)..."
-        className="w-full h-32 resize-none rounded bg-dark-surface-container border border-dark-outline-variant p-2 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none custom-scroll"
+        className="w-full h-32 resize-none rounded-md bg-dark-surface-container border border-dark-outline-variant p-2.5 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:ring-1 focus:ring-dark-primary/40 focus:outline-none transition-colors custom-scroll"
       />
     </section>
   );

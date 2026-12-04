@@ -7,6 +7,7 @@ body {
   height: 100%;
   margin: 0;
   color-scheme: dark;
+  background-color: #050507;
 }
 
 @media (min-width: 1024px) {
@@ -15,9 +16,42 @@ body {
   }
 }
 
+.bento-card {
+  background-color: #0d0e12;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.bento-card:hover {
+  border-color: rgba(79, 139, 255, 0.55);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(79, 139, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-dark-primary text-dark-on-primary font-semibold shadow-[0_2px_12px_rgba(79,139,255,0.28)] hover:bg-dark-secondary hover:shadow-[0_2px_16px_rgba(110,160,255,0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70;
+  }
+
+  .btn-secondary {
+    @apply bg-dark-surface-container-high border border-[#2F3445] text-dark-on-surface font-medium hover:bg-[#242836] hover:border-dark-primary hover:text-dark-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-dark-primary/70;
+  }
+
+  .btn-icon {
+    @apply bg-dark-surface-container border border-[#2F3445] text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:border-dark-primary hover:text-dark-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-dark-primary/70;
+  }
+}
+
+button:not(:disabled) {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: 160ms;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
 .dot-matrix-canvas {
-  background-image: radial-gradient(rgba(122, 162, 247, 0.14) 1px,
-      transparent 1px);
+  background-image: radial-gradient(#1a1c24 1.25px, transparent 1.25px);
   background-size: 20px 20px;
 }
 
@@ -37,12 +71,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(136, 146, 184, 0.28);
+  background: rgba(79, 139, 255, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(122, 162, 247, 0.6);
+  background: rgba(79, 139, 255, 0.68);
 }
 
 ::-webkit-scrollbar-corner {

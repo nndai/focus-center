@@ -1314,7 +1314,7 @@ export function MiniFarmCard() {
     : "Nhiều mây";
 
   return (
-    <section className="md:col-span-2 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2.5 relative">
+    <section className="md:col-span-2 bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2.5 relative">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sprout className="w-4 h-4 text-success" />
@@ -1357,7 +1357,7 @@ export function MiniFarmCard() {
           <button
             type="button"
             onClick={() => setSpeed((s) => (s === 1 ? 2 : 1))}
-            className="px-2 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant font-mono text-[11px] text-dark-on-surface hover:border-dark-primary hover:text-dark-primary"
+            className="px-2 py-0.5 rounded btn-icon font-mono text-[11px] text-dark-on-surface"
           >
             {speed}x
           </button>
@@ -1365,7 +1365,7 @@ export function MiniFarmCard() {
             type="button"
             onClick={() => setPaused((p) => !p)}
             aria-label={paused ? "Tiếp tục nông trại" : "Tạm dừng nông trại"}
-            className="w-6 h-6 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface hover:border-dark-primary hover:text-dark-primary"
+            className="w-6 h-6 rounded btn-icon flex items-center justify-center"
           >
             {paused ? (
               <Play className="w-3 h-3" />

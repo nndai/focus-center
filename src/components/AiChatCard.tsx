@@ -23,7 +23,8 @@ const INLINE_TOKEN_RE =
  */
 function renderInlineMarkdown(
   text: string,
-  allowColor = true
+  allowColor = true,
+  inheritBoldColor = false
 ): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
@@ -83,7 +84,7 @@ function renderInlineMarkdown(
       nodes.push(
         <code
           key={key++}
-          className="font-mono text-[11px] px-1 py-0.5 rounded bg-dark-surface-container-lowest text-dark-primary"
+          className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/60 text-cyan-300"
         >
           {codeInner}
         </code>
@@ -91,7 +92,7 @@ function renderInlineMarkdown(
     } else if (strikeInner !== undefined) {
       nodes.push(
         <del key={key++} className="line-through opacity-70">
-          {renderInlineMarkdown(strikeInner, allowColor)}
+          {renderInlineMarkdown(strikeInner, allowColor, inheritBoldColor)}
         </del>
       );
     } else if (boldItalicInner !== undefined) {
@@ -99,10 +100,12 @@ function renderInlineMarkdown(
         <strong
           key={key++}
           className={
-            allowColor ? "font-semibold text-dark-on-surface" : "font-semibold"
+            allowColor && !inheritBoldColor
+              ? "font-semibold text-white"
+              : "font-semibold"
           }
         >
-          <em>{renderInlineMarkdown(boldItalicInner, allowColor)}</em>
+          <em>{renderInlineMarkdown(boldItalicInner, allowColor, inheritBoldColor)}</em>
         </strong>
       );
     } else if (boldInner !== undefined) {
@@ -110,15 +113,17 @@ function renderInlineMarkdown(
         <strong
           key={key++}
           className={
-            allowColor ? "font-semibold text-dark-on-surface" : "font-semibold"
+            allowColor && !inheritBoldColor
+              ? "font-semibold text-white"
+              : "font-semibold"
           }
         >
-          {renderInlineMarkdown(boldInner, allowColor)}
+          {renderInlineMarkdown(boldInner, allowColor, inheritBoldColor)}
         </strong>
       );
     } else if (italicInner !== undefined) {
       nodes.push(
-        <em key={key++}>{renderInlineMarkdown(italicInner, allowColor)}</em>
+        <em key={key++}>{renderInlineMarkdown(italicInner, allowColor, inheritBoldColor)}</em>
       );
     } else {
       nodes.push(<React.Fragment key={key++}>{full}</React.Fragment>);
@@ -232,8 +237,8 @@ function SimpleMarkdown({ content }: { content: string }) {
         aligns[idx] === "center"
           ? "text-center"
           : aligns[idx] === "right"
-          ? "text-right"
-          : "text-left";
+            ? "text-right"
+            : "text-left";
       blocks.push(
         <div
           key={`tbl-${startIdx}`}
@@ -301,13 +306,13 @@ function SimpleMarkdown({ content }: { content: string }) {
       const level = headingMatch[1].length;
       const headingCls =
         level === 1
-          ? "text-[15px] font-semibold text-dark-on-surface mt-1"
+          ? "text-[15px] font-bold text-white border-b border-dark-outline-variant/80 pb-1 mt-1.5"
           : level === 2
-          ? "text-[14px] font-semibold text-dark-on-surface mt-0.5"
-          : "text-[13px] font-semibold text-dark-primary mt-0.5";
+            ? "text-[14px] font-bold text-amber-300 mt-1.5"
+            : "text-[13px] font-semibold text-amber-200 mt-1";
       blocks.push(
         <div key={`h-${i}`} className={headingCls}>
-          {renderInlineMarkdown(headingMatch[2])}
+          {renderInlineMarkdown(headingMatch[2], true, true)}
         </div>
       );
       i++;
@@ -324,7 +329,7 @@ function SimpleMarkdown({ content }: { content: string }) {
           style={{ paddingLeft: `${indent * 14 + 2}px` }}
           className="flex items-start gap-1.5"
         >
-          <span className="font-mono text-[11px] text-dark-primary mt-0.5 min-w-[1.1rem]">
+          <span className="font-mono text-[11px] font-semibold text-cyan-300 mt-0.5 min-w-[1.1rem]">
             {orderedMatch[2]}.
           </span>
           <span className="flex-1">
@@ -346,7 +351,7 @@ function SimpleMarkdown({ content }: { content: string }) {
           style={{ paddingLeft: `${indent * 14 + 4}px` }}
           className="flex items-start gap-1.5"
         >
-          <span className="text-dark-primary mt-0.5">
+          <span className="text-cyan-300 mt-0.5">
             {indent > 0 ? "◦" : "•"}
           </span>
           <span className="flex-1">{renderInlineMarkdown(bulletMatch[2])}</span>
@@ -361,7 +366,7 @@ function SimpleMarkdown({ content }: { content: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-1.5 text-[13px] leading-relaxed text-dark-on-surface-variant break-words">
+    <div className="flex flex-col gap-1.5 text-[13px] leading-relaxed text-dark-on-surface break-words">
       {blocks}
     </div>
   );
@@ -467,11 +472,11 @@ export function AiChatCard() {
             message: text,
             ...(authMode === "guest"
               ? {
-                  guestHistory: nextMessages.slice(-8).map((m) => ({
-                    role: m.role,
-                    content: m.content,
-                  })),
-                }
+                guestHistory: nextMessages.slice(-8).map((m) => ({
+                  role: m.role,
+                  content: m.content,
+                })),
+              }
               : {}),
           }),
         });
@@ -563,7 +568,7 @@ export function AiChatCard() {
                         });
                       }
                     })
-                    .catch(() => {});
+                    .catch(() => { });
                 }
               }
             } catch {
@@ -643,17 +648,22 @@ export function AiChatCard() {
       : ownerStats.total;
 
   return (
-    <section className="flex-1 min-h-[420px] max-h-[680px] lg:min-h-0 lg:max-h-none rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-3">
+    <section className="flex-1 min-h-[420px] max-h-[680px] lg:min-h-0 lg:max-h-none bento-card rounded-lg border border-dark-outline-variant p-5 flex flex-col gap-3">
       {/* Compact Top Info Strip */}
       <header className="flex items-center justify-between gap-2 pb-2.5 border-b border-dark-outline-variant">
-        <div className="flex items-center gap-2 min-w-0">
-          <Bot className="w-4 h-4 text-dark-primary shrink-0" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-md bg-dark-primary/15 border border-dark-primary/35 flex items-center justify-center shrink-0">
+            <Bot className="w-4 h-4 text-dark-primary" />
+          </div>
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
-              <h2 className="font-mono text-[11px] uppercase text-dark-on-surface">
+              <h2 className="font-mono text-[11px] font-medium uppercase text-dark-on-surface">
                 TRỢ LÝ AI
               </h2>
-              <span className="w-1.5 h-1.5 rounded-full bg-success shrink-0" />
+              <span
+                className={`w-1.5 h-1.5 rounded-full bg-success shrink-0 ${streaming ? "animate-pulse" : ""
+                  }`}
+              />
             </div>
             <p className="font-mono text-[10px] text-dark-outline truncate">
               {authMode === "owner"
@@ -667,7 +677,7 @@ export function AiChatCard() {
           type="button"
           onClick={handleResetContext}
           title="Làm mới ngữ cảnh hội thoại (vẫn giữ lịch sử cũ)"
-          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-dark-surface-container border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors shrink-0"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded btn-secondary text-[11px] transition-colors shrink-0"
         >
           <RotateCcw className="w-3 h-3" />
           <span>Làm mới ngữ cảnh</span>
@@ -677,17 +687,37 @@ export function AiChatCard() {
       {/* Single Continuous Chat Feed */}
       <div
         ref={feedRef}
-        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pr-1"
+        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pr-1 -mr-4"
       >
         {messages.length === 0 && !streaming && (
-          <div className="my-auto text-center px-4 py-6">
-            <p className="text-sm text-dark-on-surface-variant">
-              Chào bạn! Bạn cần mình giúp gì hôm nay?
-            </p>
-            <p className="text-xs text-dark-outline mt-1">
-              Ví dụ: &ldquo;Lên lịch nhiệm vụ tuần này giúp tôi&rdquo;, &ldquo;Đọc
-              ghi chú hôm nay&rdquo;, hoặc hỏi bất cứ điều gì như ChatGPT.
-            </p>
+          <div className="my-auto text-center px-3 py-6 flex flex-col items-center gap-3">
+            <div>
+              <p className="text-sm font-medium text-dark-on-surface">
+                Chào bạn! Bạn cần mình giúp gì hôm nay?
+              </p>
+              <p className="text-xs text-dark-on-surface-variant mt-1">
+                Hỏi đáp, quản lý nhiệm vụ, đọc ghi chú hoặc bật nhạc tập trung.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {[
+                "Tóm tắt việc cần làm hôm nay",
+                "Đọc ghi chú hôm nay",
+                "Lên lịch tập trung buổi chiều",
+              ].map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => {
+                    setInput(prompt);
+                    textareaRef.current?.focus();
+                  }}
+                  className="px-2.5 py-1 rounded-md bg-dark-surface-container border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -708,13 +738,13 @@ export function AiChatCard() {
               )}
 
               {msg.role === "user" ? (
-                <div className="self-end max-w-[85%] rounded-lg bg-dark-surface-container-high border border-dark-outline-variant px-3 py-2">
+                <div className="self-end max-w-[85%] rounded bg-dark-surface-container-high border border-dark-outline-variant px-3 py-2">
                   <p className="text-[13px] text-dark-on-surface whitespace-pre-wrap break-words">
                     {msg.content}
                   </p>
                 </div>
               ) : (
-                <div className="self-start w-full rounded-lg bg-dark-surface-container border border-dark-outline-variant px-3 py-2.5">
+                <div className="self-start w-full rounded-lg bg-dark-surface-container border border-dark-outline-variant px-3.5 py-2.5">
                   <SimpleMarkdown content={msg.content} />
                 </div>
               )}
@@ -740,29 +770,31 @@ export function AiChatCard() {
       {/* Chat Input */}
       <form
         onSubmit={handleFormSubmit}
-        className="flex items-end gap-2 pt-2 border-t border-dark-outline-variant"
+        className="flex items-end gap-2 pt-2.5 border-t border-dark-outline-variant"
       >
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            e.target.style.height = "auto";
-            e.target.style.height = `${Math.min(96, e.target.scrollHeight)}px`;
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder="Nhắn tin cho trợ lý AI (Enter để gửi)..."
-          className="flex-1 resize-none rounded bg-dark-surface-container border border-dark-outline-variant px-3 py-2 text-sm text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none custom-scroll"
-        />
-        <button
-          type="submit"
-          disabled={streaming || !input.trim()}
-          aria-label="Gửi tin nhắn"
-          className="w-9 h-9 rounded bg-dark-primary text-dark-on-primary flex items-center justify-center hover:bg-dark-secondary disabled:opacity-40 transition-colors shrink-0"
-        >
-          <ArrowUp className="w-4 h-4" />
-        </button>
+        <div className="flex-1 flex items-end gap-1.5 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1.5 focus-within:border-dark-primary focus-within:ring-1 focus-within:ring-dark-primary/40 transition-colors">
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(96, e.target.scrollHeight)}px`;
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Nhắn tin cho trợ lý AI (Enter để gửi)..."
+            className="flex-1 resize-none bg-transparent px-2 py-1 text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
+          />
+          <button
+            type="submit"
+            disabled={streaming || !input.trim()}
+            aria-label="Gửi tin nhắn"
+            className="w-8 h-8 rounded btn-primary flex items-center justify-center disabled:opacity-40 disabled:shadow-none transition-colors shrink-0"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
+        </div>
       </form>
     </section>
   );

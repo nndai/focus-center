@@ -86,7 +86,7 @@ export function YoutubePlayerCard() {
 
   return (
     <>
-      <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2">
+      <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2">
         <header className="flex items-center justify-between gap-2">
           <h2 className="font-mono text-[11px] uppercase text-dark-outline truncate">
             ÂM NHẠC • YOUTUBE
@@ -97,7 +97,7 @@ export function YoutubePlayerCard() {
               setModalOpen(true);
               setError(null);
             }}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors shrink-0"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded btn-secondary text-[11px] transition-colors shrink-0"
           >
             <ListMusic className="w-3 h-3" />
             <span>Danh sách</span>
@@ -154,7 +154,7 @@ export function YoutubePlayerCard() {
                     setShowAdd((v) => !v);
                     setError(null);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded btn-primary text-xs transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Thêm link</span>
@@ -166,7 +166,7 @@ export function YoutubePlayerCard() {
                     setShowAdd(false);
                   }}
                   aria-label="Đóng danh sách nhạc"
-                  className="w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary"
+                  className="w-8 h-8 rounded btn-icon flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -196,7 +196,7 @@ export function YoutubePlayerCard() {
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary shrink-0"
+                    className="px-3 py-1.5 rounded btn-primary text-xs shrink-0"
                   >
                     Lưu
                   </button>

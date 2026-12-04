@@ -160,7 +160,7 @@ export function PomodoroCard() {
       : 0;
 
   return (
-    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 flex flex-col gap-3">
+    <section className="bento-card rounded-lg border border-dark-outline-variant p-5 flex flex-col gap-3">
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Timer className="w-3.5 h-3.5 text-dark-primary" />
@@ -256,15 +256,22 @@ export function PomodoroCard() {
             {mm}:{ss}
           </span>
           <span
-            className={`font-mono text-[11px] ${
+            className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
               running ? "text-dark-tertiary" : "text-success"
             }`}
           >
-            {running
-              ? mode === "focus"
-                ? "TẬP TRUNG"
-                : "NGHỈ NGƠI"
-              : "SẴN SÀNG"}
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                running ? "bg-dark-tertiary animate-pulse" : "bg-success"
+              }`}
+            />
+            <span>
+              {running
+                ? mode === "focus"
+                  ? "TẬP TRUNG"
+                  : "NGHỈ NGƠI"
+                : "SẴN SÀNG"}
+            </span>
           </span>
         </div>
 
@@ -272,7 +279,7 @@ export function PomodoroCard() {
           <button
             type="button"
             onClick={handleToggle}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-primary text-dark-on-primary text-xs font-medium hover:bg-dark-secondary transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded btn-primary text-xs transition-colors"
           >
             {running ? (
               <Pause className="w-3.5 h-3.5" />
@@ -285,7 +292,7 @@ export function PomodoroCard() {
             type="button"
             onClick={handleReset}
             aria-label="Đặt lại Pomodoro"
-            className="w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
+            className="w-8 h-8 rounded btn-icon flex items-center justify-center transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -303,12 +310,12 @@ export function PomodoroCard() {
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 rounded-md bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 mt-0.5">
           <span className="text-xs text-dark-on-surface-variant">
-            Đã xong {todayFocusCount} phiên hôm nay
+            Đã xong <strong className="text-dark-on-surface font-medium">{todayFocusCount}</strong> phiên hôm nay
           </span>
           <span className="font-mono text-[11px] text-dark-outline">
-            +Cám • +Phân • +15 NL khi xong
+            +Cám • +Phân • +15 NL
           </span>
         </div>
       </div>

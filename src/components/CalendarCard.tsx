@@ -54,14 +54,14 @@ export function CalendarCard() {
     : [];
 
   return (
-    <section className="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 flex flex-col gap-2 relative">
+    <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2 relative">
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => changeMonth(-1)}
             aria-label="Tháng trước"
-            className="w-6 h-6 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary"
+            className="w-6 h-6 rounded btn-icon flex items-center justify-center"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -73,7 +73,7 @@ export function CalendarCard() {
             type="button"
             onClick={() => changeMonth(1)}
             aria-label="Tháng sau"
-            className="w-6 h-6 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary"
+            className="w-6 h-6 rounded btn-icon flex items-center justify-center"
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
@@ -83,7 +83,7 @@ export function CalendarCard() {
           type="button"
           onClick={() => setReviewOpen(true)}
           title="Báo cáo hiệu quả Tuần / Tháng"
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant text-[11px] font-mono text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded btn-secondary text-[11px] font-mono transition-colors"
         >
           <BarChart3 className="w-3 h-3" />
           <span>Hiệu quả</span>
@@ -93,7 +93,10 @@ export function CalendarCard() {
       {/* Compact Calendar Grid */}
       <div className="grid grid-cols-7 gap-0.5 text-center font-mono text-[11px] tabular-nums relative">
         {WEEKDAY_HEADERS.map((h) => (
-          <span key={h} className="text-dark-outline text-[10px] py-0.5">
+          <span
+            key={h}
+            className="text-dark-outline text-[10px] font-medium py-1 mb-0.5 border-b border-dark-outline-variant/60"
+          >
             {h}
           </span>
         ))}
@@ -122,9 +125,9 @@ export function CalendarCard() {
               }}
               className={`relative h-6 rounded transition-colors flex items-center justify-center leading-none ${
                 isToday
-                  ? "bg-dark-primary text-dark-on-primary font-semibold"
+                  ? "bg-dark-primary text-dark-on-primary font-semibold shadow-[0_0_10px_rgba(79,139,255,0.45)]"
                   : isSelected
-                  ? "bg-dark-surface-container-high border border-dark-primary text-dark-primary"
+                  ? "bg-dark-surface-container-high border border-dark-primary text-dark-primary font-medium"
                   : isInCurrentWeek
                   ? "bg-dark-surface-container/60 text-dark-on-surface hover:bg-dark-surface-container-high"
                   : cell.inCurrentMonth
