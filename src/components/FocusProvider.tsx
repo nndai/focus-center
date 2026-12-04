@@ -36,12 +36,6 @@ export interface PomodoroConfigState {
   breakMinutes: number;
 }
 
-export interface AiPublicConfigState {
-  baseUrl: string;
-  model: string;
-  hasApiKey: boolean;
-}
-
 export interface YoutubePlayCommand {
   trackId?: string;
   videoId: string;
@@ -55,7 +49,6 @@ interface FocusContextValue {
   authMode: "owner" | "guest";
   ownerName: string;
   aiConfigured: boolean;
-  aiPublic: AiPublicConfigState | null;
   weatherConfig: WeatherConfigState;
   pomodoroConfig: PomodoroConfigState;
   todayDate: string;
@@ -91,7 +84,6 @@ interface FocusContextValue {
     ownerName?: string;
     weather?: WeatherConfigState;
     pomodoro?: PomodoroConfigState;
-    ai?: { baseUrl?: string; model?: string; apiKey?: string };
   }) => Promise<{ ok: boolean; error?: string }>;
   createTask: (input: {
     title: string;
@@ -148,7 +140,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const [authMode, setAuthMode] = useState<"owner" | "guest">("guest");
   const [ownerName, setOwnerName] = useState("Khách");
   const [aiConfigured, setAiConfigured] = useState(false);
-  const [aiPublic, setAiPublic] = useState<AiPublicConfigState | null>(null);
   const [weatherConfig, setWeatherConfig] = useState<WeatherConfigState>({
     city: "TP.HCM",
     lat: 10.8231,
@@ -234,7 +225,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
       setOwnerName(s.ownerName);
       setWeatherConfig(s.weather);
       setAiConfigured(Boolean(s.aiConfigured));
-      setAiPublic(s.aiPublic ?? null);
 
       if (s.mode === "owner") {
         setPomodoroConfig(s.pomodoro);
@@ -346,7 +336,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
       ownerName?: string;
       weather?: WeatherConfigState;
       pomodoro?: PomodoroConfigState;
-      ai?: { baseUrl?: string; model?: string; apiKey?: string };
     }) => {
       const res = await fetch("/api/settings", {
         method: "PATCH",
@@ -361,7 +350,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
       setWeatherConfig(d.weather);
       setPomodoroConfig(d.pomodoro);
       setAiConfigured(Boolean(d.aiConfigured));
-      setAiPublic(d.aiPublic ?? null);
       return { ok: true };
     },
     []
@@ -706,7 +694,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     authMode,
     ownerName,
     aiConfigured,
-    aiPublic,
     weatherConfig,
     pomodoroConfig,
     todayDate,

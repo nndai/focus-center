@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowUp,
   Bot,
+  Check,
   ListChecks,
   RotateCcw,
   ServerOff,
@@ -442,7 +443,10 @@ export function AiChatCard() {
   const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [activeToolLabel, setActiveToolLabel] = useState<string | null>(null);
+  const [resetStatus, setResetStatus] = useState<"idle" | "busy" | "done">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -657,19 +661,35 @@ export function AiChatCard() {
   }, [pendingAiPrompt, streaming, clearPendingAiPrompt, sendMessage]);
 
   async function handleResetContext() {
-    if (authMode === "owner") {
-      const res = await fetch("/api/chat", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset_context" }),
-      });
-      if (res.ok) {
+    if (resetStatus === "busy" || streaming) return;
+    setResetStatus("busy");
+    try {
+      if (authMode === "owner") {
+        const res = await fetch("/api/chat", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reset_context" }),
+        });
+        if (!res.ok) {
+          setResetStatus("idle");
+          setErrorMsg("Không thể làm mới ngữ cảnh.");
+          return;
+        }
         const d = await res.json();
         setContextEpoch(d.contextEpoch ?? contextEpoch + 1);
+      } else {
+        setContextEpoch((prev) => prev + 1);
       }
-    } else {
-      const next = contextEpoch + 1;
-      setContextEpoch(next);
+
+      setResetStatus("done");
+      setTimeout(scrollToBottom, 50);
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => {
+        setResetStatus("idle");
+      }, 2000);
+    } catch {
+      setResetStatus("idle");
+      setErrorMsg("Mất kết nối khi làm mới ngữ cảnh.");
     }
   }
 
@@ -727,11 +747,29 @@ export function AiChatCard() {
         <button
           type="button"
           onClick={handleResetContext}
+          disabled={resetStatus === "busy" || streaming}
           title="Làm mới ngữ cảnh hội thoại (vẫn giữ lịch sử cũ)"
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded btn-secondary text-[11px] transition-colors shrink-0"
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] transition-colors shrink-0 disabled:opacity-60 ${
+            resetStatus === "done"
+              ? "bg-success/15 border border-success/45 text-success font-medium"
+              : "btn-secondary"
+          }`}
         >
-          <RotateCcw className="w-3 h-3" />
-          <span>Làm mới ngữ cảnh</span>
+          {resetStatus === "done" ? (
+            <>
+              <Check className="w-3 h-3" />
+              <span>Đã làm mới</span>
+            </>
+          ) : (
+            <>
+              <RotateCcw
+                className={`w-3 h-3 ${
+                  resetStatus === "busy" ? "animate-spin" : ""
+                }`}
+              />
+              <span>Làm mới ngữ cảnh</span>
+            </>
+          )}
         </button>
       </header>
 
@@ -843,6 +881,18 @@ export function AiChatCard() {
             </React.Fragment>
           );
         })}
+
+        {messages.length > 0 &&
+          !streaming &&
+          messages[messages.length - 1].context_epoch !== contextEpoch && (
+            <div className="flex items-center gap-2 my-1">
+              <div className="flex-1 h-px bg-dark-primary/35" />
+              <span className="font-mono text-[10px] text-dark-primary">
+                Ngữ cảnh mới
+              </span>
+              <div className="flex-1 h-px bg-dark-primary/35" />
+            </div>
+          )}
 
         {streaming && (
           <div

@@ -20,7 +20,6 @@ export function SettingsModal() {
     authMode,
     ownerName,
     weatherConfig,
-    aiPublic,
     unlockOwner,
     lockToGuest,
     saveOwnerSettings,
@@ -34,13 +33,6 @@ export function SettingsModal() {
   const [cityInput, setCityInput] = useState(weatherConfig.city);
   const [latInput, setLatInput] = useState(String(weatherConfig.lat));
   const [lonInput, setLonInput] = useState(String(weatherConfig.lon));
-  const [baseUrlInput, setBaseUrlInput] = useState(
-    aiPublic?.baseUrl ?? "https://api.openai.com/v1"
-  );
-  const [modelInput, setModelInput] = useState(
-    aiPublic?.model ?? "gpt-4o-mini"
-  );
-  const [apiKeyInput, setApiKeyInput] = useState("");
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [saveBusy, setSaveBusy] = useState(false);
 
@@ -50,14 +42,9 @@ export function SettingsModal() {
     setCityInput(weatherConfig.city);
     setLatInput(String(weatherConfig.lat));
     setLonInput(String(weatherConfig.lon));
-    if (aiPublic) {
-      setBaseUrlInput(aiPublic.baseUrl);
-      setModelInput(aiPublic.model);
-    }
-    setApiKeyInput("");
     setAuthError(null);
     setSaveMsg(null);
-  }, [settingsOpen, ownerName, weatherConfig, aiPublic]);
+  }, [settingsOpen, ownerName, weatherConfig]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -95,15 +82,9 @@ export function SettingsModal() {
         lat: Number(latInput) || 10.8231,
         lon: Number(lonInput) || 106.6297,
       },
-      ai: {
-        baseUrl: baseUrlInput.trim(),
-        model: modelInput.trim(),
-        ...(apiKeyInput.trim() ? { apiKey: apiKeyInput.trim() } : {}),
-      },
     });
     setSaveBusy(false);
     if (res.ok) {
-      setApiKeyInput("");
       setSaveMsg("Đã lưu cài đặt thành công.");
     } else {
       setSaveMsg(res.error ?? "Lỗi khi lưu cài đặt.");
@@ -257,54 +238,6 @@ export function SettingsModal() {
                   placeholder="Kinh độ"
                   className="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 font-mono text-xs text-dark-on-surface focus:border-dark-primary focus:outline-none"
                 />
-              </div>
-            </div>
-
-            <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-2.5">
-              <span className="font-mono text-xs uppercase text-dark-outline">
-                AI PROVIDER (CHUẨN OPENAI API)
-              </span>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-dark-on-surface-variant">
-                  Base URL
-                </label>
-                <input
-                  type="url"
-                  value={baseUrlInput}
-                  onChange={(e) => setBaseUrlInput(e.target.value)}
-                  placeholder="https://api.openai.com/v1"
-                  className="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 font-mono text-xs text-dark-on-surface focus:border-dark-primary focus:outline-none"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs text-dark-on-surface-variant">
-                    Model
-                  </label>
-                  <input
-                    type="text"
-                    value={modelInput}
-                    onChange={(e) => setModelInput(e.target.value)}
-                    placeholder="gpt-4o-mini"
-                    className="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 font-mono text-xs text-dark-on-surface focus:border-dark-primary focus:outline-none"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs text-dark-on-surface-variant">
-                    API Key
-                  </label>
-                  <input
-                    type="password"
-                    value={apiKeyInput}
-                    onChange={(e) => setApiKeyInput(e.target.value)}
-                    placeholder={
-                      aiPublic?.hasApiKey
-                        ? "Đã lưu (nhập để đổi)"
-                        : "sk-..."
-                    }
-                    className="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 font-mono text-xs text-dark-on-surface focus:border-dark-primary focus:outline-none"
-                  />
-                </div>
               </div>
             </div>
 

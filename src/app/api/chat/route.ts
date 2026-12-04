@@ -23,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 const RECENT_HISTORY_WINDOW = 10;
 const SUMMARY_BATCH_THRESHOLD = 6;
+const MAX_TOOL_CALLS_PER_TURN = 10;
 
 interface CachedEpochSummary {
   upToId: string;
@@ -36,6 +37,7 @@ interface CachedEpochSummary {
 async function compactHistoryWithSummary(
   client: OpenAI,
   model: string,
+  summaryMaxTokens: number,
   epoch: number,
   epochRows: ChatMessage[],
   mutatedSet: Set<string>
@@ -97,6 +99,7 @@ Return strict JSON only:
 
     const resp = await client.chat.completions.create({
       model,
+      max_tokens: summaryMaxTokens,
       messages: [
         {
           role: "system",
@@ -208,16 +211,17 @@ function sseEncode(event: Record<string, unknown>): Uint8Array {
 export async function GET(request: Request) {
   const isOwner = await isOwnerSession();
   const config = await getAppConfig();
-  const aiConfigured = Boolean(config.ai.apiKey);
 
   if (!isOwner) {
     const ip = getClientIp(request);
     return NextResponse.json({
       mode: "guest",
       remainingMessages: getGuestRemaining(ip),
-      aiConfigured,
+      aiConfigured: Boolean(config.guestAi.apiKey),
     });
   }
+
+  const aiConfigured = Boolean(config.ai.apiKey);
 
   const today = getTodayDateStr();
   const messages = await queryAll<ChatMessage>(
@@ -293,8 +297,17 @@ export async function POST(request: Request) {
     );
   }
 
-  // GUEST MODE (rate-limited, zero DB access)
+  // GUEST MODE (rate-limited, zero DB access, separate GUEST_AI_API_KEY)
   if (!isOwner) {
+    if (parsedBody.message.length > config.limits.guestMaxInputChars) {
+      return NextResponse.json(
+        {
+          error: `Chế độ thử giới hạn tối đa ${config.limits.guestMaxInputChars} ký tự mỗi tin nhắn.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const ip = getClientIp(request);
     if (getGuestRemaining(ip) <= 0) {
       return NextResponse.json(
@@ -310,17 +323,19 @@ export async function POST(request: Request) {
     const stream = new ReadableStream({
       async start(controller) {
         let reply = "";
-        if (!config.ai.apiKey) {
-          reply = `Bạn đang ở **Chế độ dùng thử** (còn ${remaining} lượt hôm nay).\n\nMình là Trợ lý AI của Focus Center — khi bạn mở khóa **Chế độ Chủ sở hữu** trong Settings (\`Ctrl + ,\`) và cấu hình API Key, mình có thể:\n- Lên lịch nhiệm vụ cho cả tuần và cập nhật trực tiếp lên Lịch\n- Đọc/ghi chú mỗi ngày và ghi nhớ thói quen dài hạn\n- Phân tích hiệu quả tuần/tháng dựa trên dữ liệu thật của bạn.`;
+        if (!config.guestAi.apiKey) {
+          reply = `Bạn đang ở **Chế độ dùng thử** (còn ${remaining} lượt hôm nay, hiện chưa cấu hình \`GUEST_AI_API_KEY\` trên máy chủ).\n\nMở khóa **Chế độ Chủ sở hữu** trong Settings (\`Ctrl + ,\`) để sử dụng đầy đủ Trợ lý AI với dữ liệu cá nhân.`;
           controller.enqueue(sseEncode({ type: "delta", content: reply }));
         } else {
           try {
             const client = new OpenAI({
-              baseURL: config.ai.baseUrl,
-              apiKey: config.ai.apiKey,
+              baseURL: config.guestAi.baseUrl,
+              apiKey: config.guestAi.apiKey,
+              timeout: config.limits.aiTimeoutMs,
             });
             const completion = await client.chat.completions.create({
-              model: config.ai.model,
+              model: config.guestAi.model,
+              max_tokens: config.limits.guestMaxOutputTokens,
               stream: true,
               messages: [
                 {
@@ -340,7 +355,7 @@ export async function POST(request: Request) {
             }
           } catch {
             reply =
-              "Không thể kết nối tới AI Provider lúc này. Vui lòng kiểm tra lại cấu hình API trong Settings.";
+              "Không thể kết nối tới AI Provider lúc này. Vui lòng thử lại sau.";
             controller.enqueue(sseEncode({ type: "delta", content: reply }));
           }
         }
@@ -391,13 +406,14 @@ export async function POST(request: Request) {
 
       if (!config.ai.apiKey) {
         finalReply =
-          "Chưa cấu hình **API Key** cho Trợ lý AI. Bạn hãy mở **Settings (`Ctrl + ,`)** để nhập Base URL, Model và API Key (chuẩn OpenAI API) nhé.";
+          "Chưa cấu hình **AI_API_KEY** trong tệp `.env` của máy chủ. Vui lòng thiết lập biến môi trường `AI_API_KEY` và khởi động lại ứng dụng.";
         controller.enqueue(sseEncode({ type: "delta", content: finalReply }));
       } else {
         try {
           const client = new OpenAI({
             baseURL: config.ai.baseUrl,
             apiKey: config.ai.apiKey,
+            timeout: config.limits.aiTimeoutMs,
           });
 
           const epochRows = await queryAll<ChatMessage>(
@@ -412,6 +428,7 @@ export async function POST(request: Request) {
           const { recentRows, summary } = await compactHistoryWithSummary(
             client,
             config.ai.model,
+            config.limits.summaryMaxTokens,
             epoch,
             epochRows,
             mutatedSet
@@ -429,10 +446,13 @@ export async function POST(request: Request) {
             })),
           ];
 
-          // Tool-calling loop (non-streamed intermediate rounds, up to 6 rounds)
+          let totalToolCalls = 0;
+
+          // Tool-calling loop (non-streamed intermediate rounds, up to 6 rounds & 10 total tool calls)
           for (let round = 0; round < 6; round++) {
             const resp = await client.chat.completions.create({
               model: config.ai.model,
+              max_tokens: config.limits.ownerMaxOutputTokens,
               messages,
               tools: AI_DB_TOOLS,
               tool_choice: "auto",
@@ -444,6 +464,17 @@ export async function POST(request: Request) {
             if (choice.tool_calls && choice.tool_calls.length > 0) {
               messages.push(choice);
               for (const tc of choice.tool_calls) {
+                if (totalToolCalls >= MAX_TOOL_CALLS_PER_TURN) {
+                  messages.push({
+                    role: "tool",
+                    tool_call_id: tc.id,
+                    content: JSON.stringify({
+                      error: "Tool call limit reached for this turn. Reply now.",
+                    }),
+                  });
+                  continue;
+                }
+                totalToolCalls += 1;
                 let args: Record<string, unknown> = {};
                 try {
                   args = JSON.parse(tc.function.arguments || "{}");

@@ -17,12 +17,29 @@ export interface AiConfig {
   model: string;
 }
 
+export interface AiLimitsConfig {
+  ownerMaxOutputTokens: number;
+  guestMaxOutputTokens: number;
+  summaryMaxTokens: number;
+  maxMemories: number;
+  guestDailyLimit: number;
+  guestMaxInputChars: number;
+  aiTimeoutMs: number;
+}
+
 export interface AppConfig {
   ownerName: string;
   weather: WeatherConfig;
   pomodoro: PomodoroConfig;
   ai: AiConfig;
+  guestAi: AiConfig;
+  limits: AiLimitsConfig;
   chatContextEpoch: number;
+}
+
+function readPositiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
@@ -49,7 +66,7 @@ export async function setSetting<T>(key: string, value: T): Promise<void> {
 }
 
 /**
- * Merges persisted SQLite settings with environment defaults to return the active app config.
+ * Loads app settings from SQLite and AI provider/limit configs strictly from environment variables.
  */
 export async function getAppConfig(): Promise<AppConfig> {
   const ownerName = await getSetting<string>("owner_name", "Ngọc Đại");
@@ -67,19 +84,44 @@ export async function getAppConfig(): Promise<AppConfig> {
   };
   const pomodoro = await getSetting<PomodoroConfig>("pomodoro", defaultPomodoro);
 
-  const envAi: AiConfig = {
+  const ai: AiConfig = {
     baseUrl: process.env.AI_BASE_URL?.trim() || "https://api.openai.com/v1",
     apiKey: process.env.AI_API_KEY?.trim() || "",
     model: process.env.AI_MODEL?.trim() || "gpt-4o-mini",
   };
-  const storedAi = await getSetting<Partial<AiConfig>>("ai_config", {});
-  const ai: AiConfig = {
-    baseUrl: storedAi.baseUrl?.trim() || envAi.baseUrl,
-    apiKey: storedAi.apiKey?.trim() || envAi.apiKey,
-    model: storedAi.model?.trim() || envAi.model,
+
+  // Guest uses its own API key strictly (never falls back to Owner's key)
+  const guestAi: AiConfig = {
+    baseUrl: process.env.GUEST_AI_BASE_URL?.trim() || ai.baseUrl,
+    apiKey: process.env.GUEST_AI_API_KEY?.trim() || "",
+    model: process.env.GUEST_AI_MODEL?.trim() || ai.model,
+  };
+
+  const limits: AiLimitsConfig = {
+    ownerMaxOutputTokens: readPositiveInt(process.env.AI_MAX_OUTPUT_TOKENS, 2000),
+    guestMaxOutputTokens: readPositiveInt(
+      process.env.GUEST_AI_MAX_OUTPUT_TOKENS,
+      500
+    ),
+    summaryMaxTokens: readPositiveInt(process.env.AI_SUMMARY_MAX_TOKENS, 400),
+    maxMemories: readPositiveInt(process.env.AI_MAX_MEMORIES, 50),
+    guestDailyLimit: readPositiveInt(process.env.GUEST_AI_DAILY_LIMIT, 5),
+    guestMaxInputChars: readPositiveInt(
+      process.env.GUEST_AI_MAX_INPUT_CHARS,
+      500
+    ),
+    aiTimeoutMs: readPositiveInt(process.env.AI_TIMEOUT_MS, 60000),
   };
 
   const chatContextEpoch = await getSetting<number>("chat_context_epoch", 1);
 
-  return { ownerName, weather, pomodoro, ai, chatContextEpoch };
+  return {
+    ownerName,
+    weather,
+    pomodoro,
+    ai,
+    guestAi,
+    limits,
+    chatContextEpoch,
+  };
 }

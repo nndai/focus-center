@@ -3,8 +3,14 @@ import type { ChatCompletionTool } from "openai/resources/chat/completions";
 import { computeAnalytics } from "@/lib/analytics";
 import { getTodayDateStr } from "@/lib/date";
 import { queryAll, queryOne, runMutation } from "@/lib/db";
+import { getAppConfig } from "@/lib/settings";
 import type { DailyNote, MemoryItem, Task, YoutubeTrack } from "@/lib/types";
 import { parseYoutubeUrl, searchYoutubeVideos } from "@/lib/youtube";
+
+const MAX_MEMORY_CHARS = 200;
+const MAX_TASKS_CREATE_BATCH = 20;
+const MAX_NOTE_SAVE_CHARS = 4000;
+const MAX_NOTE_RANGE_DAYS = 31;
 
 export type AiClientAction = {
   type: "play_youtube";
@@ -306,7 +312,10 @@ export async function executeAiTool(
       }
 
       if (action === "create") {
-        const inputTasks = Array.isArray(rawArgs.tasks) ? rawArgs.tasks : [];
+        const inputTasks = (Array.isArray(rawArgs.tasks) ? rawArgs.tasks : []).slice(
+          0,
+          MAX_TASKS_CREATE_BATCH
+        );
         const created: Task[] = [];
         for (const item of inputTasks) {
           const obj = item as Record<string, unknown>;
@@ -469,6 +478,18 @@ export async function executeAiTool(
         const from = typeof rawArgs.from === "string" ? rawArgs.from : undefined;
         const to = typeof rawArgs.to === "string" ? rawArgs.to : undefined;
         if (from && to) {
+          const fromMs = Date.parse(from);
+          const toMs = Date.parse(to);
+          if (
+            Number.isFinite(fromMs) &&
+            Number.isFinite(toMs) &&
+            Math.round((toMs - fromMs) / 86_400_000) > MAX_NOTE_RANGE_DAYS
+          ) {
+            return {
+              result: { error: `Date range cannot exceed ${MAX_NOTE_RANGE_DAYS} days.` },
+              mutated: [],
+            };
+          }
           const rows = await queryAll<DailyNote>(
             "SELECT * FROM daily_notes WHERE note_date >= ? AND note_date <= ? ORDER BY note_date ASC",
             [from, to]
@@ -493,7 +514,7 @@ export async function executeAiTool(
 
       if (action === "save") {
         const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
-        const content = String(rawArgs.content ?? "");
+        const content = String(rawArgs.content ?? "").slice(0, MAX_NOTE_SAVE_CHARS);
         const mode = rawArgs.mode === "replace" ? "replace" : "append";
         const existing = await queryOne<DailyNote>(
           "SELECT * FROM daily_notes WHERE note_date = ?",
@@ -545,10 +566,27 @@ export async function executeAiTool(
       }
 
       if (action === "save") {
-        const content = String(rawArgs.content ?? "").trim();
+        const content = String(rawArgs.content ?? "")
+          .trim()
+          .slice(0, MAX_MEMORY_CHARS);
         const category = String(rawArgs.category ?? "general").trim() || "general";
         if (!content) {
           return { result: { error: "Empty memory content." }, mutated: [] };
+        }
+        const { limits } = await getAppConfig();
+        const countRow = await queryOne<{ cnt: number }>(
+          "SELECT COUNT(*) AS cnt FROM memories"
+        );
+        const currentCount = countRow?.cnt ?? 0;
+        if (currentCount >= limits.maxMemories) {
+          const excess = currentCount - limits.maxMemories + 1;
+          const oldest = await queryAll<{ id: string }>(
+            "SELECT id FROM memories ORDER BY updated_at ASC, created_at ASC LIMIT ?",
+            [excess]
+          );
+          for (const row of oldest) {
+            await runMutation("DELETE FROM memories WHERE id = ?", [row.id]);
+          }
         }
         const id = crypto.randomUUID();
         await runMutation(
@@ -564,7 +602,9 @@ export async function executeAiTool(
 
       if (action === "update") {
         const id = String(rawArgs.id ?? "").trim();
-        const content = String(rawArgs.content ?? "").trim();
+        const content = String(rawArgs.content ?? "")
+          .trim()
+          .slice(0, MAX_MEMORY_CHARS);
         const existing = await queryOne<MemoryItem>(
           "SELECT * FROM memories WHERE id = ?",
           [id]

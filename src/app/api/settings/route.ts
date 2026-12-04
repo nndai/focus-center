@@ -20,13 +20,6 @@ const UpdateSettingsSchema = z.object({
       breakMinutes: z.number().int().min(1).max(60),
     })
     .optional(),
-  ai: z
-    .object({
-      baseUrl: z.string().trim().url().optional(),
-      model: z.string().trim().min(1).max(120).optional(),
-      apiKey: z.string().trim().optional(),
-    })
-    .optional(),
 });
 
 export async function GET() {
@@ -38,14 +31,9 @@ export async function GET() {
     ownerName: isOwner ? config.ownerName : "Khách",
     weather: config.weather,
     pomodoro: config.pomodoro,
-    aiConfigured: Boolean(config.ai.apiKey),
-    aiPublic: isOwner
-      ? {
-          baseUrl: config.ai.baseUrl,
-          model: config.ai.model,
-          hasApiKey: Boolean(config.ai.apiKey),
-        }
-      : null,
+    aiConfigured: isOwner
+      ? Boolean(config.ai.apiKey)
+      : Boolean(config.guestAi.apiKey),
   });
 }
 
@@ -78,17 +66,6 @@ export async function PATCH(request: Request) {
     if (data.pomodoro !== undefined) {
       await setSetting("pomodoro", data.pomodoro);
     }
-    if (data.ai !== undefined) {
-      const current = await getAppConfig();
-      await setSetting("ai_config", {
-        baseUrl: data.ai.baseUrl ?? current.ai.baseUrl,
-        model: data.ai.model ?? current.ai.model,
-        apiKey:
-          data.ai.apiKey && data.ai.apiKey.length > 0
-            ? data.ai.apiKey
-            : current.ai.apiKey,
-      });
-    }
 
     const updated = await getAppConfig();
     return NextResponse.json({
@@ -97,11 +74,6 @@ export async function PATCH(request: Request) {
       weather: updated.weather,
       pomodoro: updated.pomodoro,
       aiConfigured: Boolean(updated.ai.apiKey),
-      aiPublic: {
-        baseUrl: updated.ai.baseUrl,
-        model: updated.ai.model,
-        hasApiKey: Boolean(updated.ai.apiKey),
-      },
     });
   } catch {
     return NextResponse.json(

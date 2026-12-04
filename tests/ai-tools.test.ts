@@ -170,4 +170,36 @@ describe("Consolidated AI Tools (5 compact English tools)", () => {
     expect(getToolStatusLabel("memory", { action: "update" })).toBe("Đang cập nhật ghi nhớ");
     expect(getToolStatusLabel("analytics", { period: "week" })).toBe("Đang xem thống kê");
   });
+
+  it("enforces memory cap (auto-prunes oldest), memory char limit, and note date range limit", async () => {
+    process.env.AI_MAX_MEMORIES = "2";
+    const m1 = await executeAiTool("memory", {
+      action: "save",
+      content: "Memory 1",
+      category: "habit",
+    });
+    const m2 = await executeAiTool("memory", {
+      action: "save",
+      content: "Memory 2",
+      category: "habit",
+    });
+    const m3 = await executeAiTool("memory", {
+      action: "save",
+      content: "A".repeat(250),
+      category: "goal",
+    });
+    expect((m1.result as { ok: boolean }).ok).toBe(true);
+    expect((m2.result as { ok: boolean }).ok).toBe(true);
+    expect((m3.result as { content: string }).content).toHaveLength(200);
+
+    const listed = await executeAiTool("memory", { action: "list" });
+    expect((listed.result as { count: number }).count).toBe(2);
+
+    const longRange = await executeAiTool("notes", {
+      action: "get",
+      from: "2026-01-01",
+      to: "2026-03-01",
+    });
+    expect((longRange.result as { error: string }).error).toContain("31");
+  });
 });

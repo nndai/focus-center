@@ -21,6 +21,11 @@ Tài liệu này mô tả chi tiết kiến trúc tối ưu token của Trợ l�
    - Trong lúc chat: AI tự gọi `memory(save/update)` khi gặp thông tin bền vững thuộc 4 nhóm `profile | preference | habit | goal` (cấm lưu việc lẻ trong ngày, ghi chú tạm, tán gẫu).
    - Khi chạy Rolling Summary: đồng thời trích xuất/cập nhật các memory bền vững còn sót trong cùng 1 request tóm tắt (0 request thừa mỗi lượt).
 5. **Nén output của Tool**: bỏ các cột DB thừa (`created_at`, `is_deleted`, `reward_claimed`, `sort_order`).
+6. **Giới hạn cấu hình qua `.env` (không chỉnh trong Settings UI)**:
+   - Tách riêng API Key Owner (`AI_API_KEY`) và Guest (`GUEST_AI_API_KEY`).
+   - `max_tokens` đầu ra: Owner `2000` (`AI_MAX_OUTPUT_TOKENS`), Guest `500` (`GUEST_AI_MAX_OUTPUT_TOKENS`), Summary `400` (`AI_SUMMARY_MAX_TOKENS`).
+   - Giới hạn Memory: tối đa `50` memories (`AI_MAX_MEMORIES`), mỗi memory `≤ 200` ký tự (tự xóa memory cũ nhất khi đầy).
+   - Giới hạn bảo vệ khác: Guest input `≤ 500` ký tự (`GUEST_AI_MAX_INPUT_CHARS`), AI timeout `60s` (`AI_TIMEOUT_MS=60000`), `tasks(create) ≤ 20` việc/lần, `notes(get) ≤ 31` ngày, `notes(save) ≤ 4000` ký tự, tối đa `10` tool calls/lượt.
 
 ---
 
