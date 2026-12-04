@@ -94,6 +94,7 @@ export interface Messages {
     statusReady: string;
     pause: string;
     start: string;
+    startBreak: string;
     resetAria: string;
     sessionsBadge: (count: number) => string;
     sessionsBadgeTitle: (count: number) => string;

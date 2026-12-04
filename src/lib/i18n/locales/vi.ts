@@ -95,6 +95,7 @@ export const viMessages: Messages = {
     statusReady: "SẴN SÀNG",
     pause: "Tạm dừng",
     start: "Bắt đầu",
+    startBreak: "Bắt đầu nghỉ",
     resetAria: "Đặt lại Pomodoro",
     sessionsBadge: (count) => `${count} phiên`,
     sessionsBadgeTitle: (count) => `Đã hoàn thành ${count} phiên tập trung hôm nay`,

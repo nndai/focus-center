@@ -95,6 +95,7 @@ export const enMessages: Messages = {
     statusReady: "READY",
     pause: "Pause",
     start: "Start",
+    startBreak: "Start break",
     resetAria: "Reset Pomodoro",
     sessionsBadge: (count) => `${count} done`,
     sessionsBadgeTitle: (count) => `Completed ${count} focus sessions today`,
