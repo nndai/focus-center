@@ -7,9 +7,9 @@ import {
   Bot,
   ListChecks,
   RotateCcw,
+  ServerOff,
   Sparkles,
   StickyNote,
-  WifiOff,
   Wrench,
   X,
 } from "lucide-react";
@@ -817,15 +817,15 @@ export function AiChatCard() {
                 const providerErr = parseProviderError(msg.content);
                 if (providerErr.isError) {
                   return (
-                    <div className="self-start w-full rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 flex items-start gap-2.5">
-                      <div className="w-7 h-7 rounded-md bg-rose-500/20 border border-rose-500/35 flex items-center justify-center shrink-0 mt-0.5">
-                        <WifiOff className="w-3.5 h-3.5 text-rose-400" />
+                    <div className="self-start w-full rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-md bg-rose-500/20 border border-rose-500/35 flex items-center justify-center shrink-0">
+                        <ServerOff className="w-3.5 h-3.5 text-rose-400" />
                       </div>
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <span className="text-xs font-semibold text-rose-300">
+                      <div className="flex flex-col justify-center gap-0.5 min-w-0">
+                        <span className="text-xs font-semibold text-rose-300 leading-tight">
                           Không thể kết nối AI Provider
                         </span>
-                        <p className="text-xs text-rose-200/85 break-words">
+                        <p className="text-xs text-rose-200/85 leading-snug break-words">
                           {providerErr.detail ||
                             "Vui lòng kiểm tra cấu hình hoặc kết nối mạng."}
                         </p>
@@ -845,37 +845,43 @@ export function AiChatCard() {
         })}
 
         {streaming && (
-          <div className="self-start w-full rounded-lg bg-dark-surface-container border border-dark-primary/40 px-3.5 py-2.5">
+          <div
+            className={
+              streamingText
+                ? "self-start w-full rounded-lg bg-dark-surface-container border border-dark-outline-variant px-3.5 py-2.5"
+                : "self-start w-full rounded-lg bg-dark-surface-container border border-dark-primary/40 px-3.5 py-2.5 flex items-center gap-2"
+            }
+          >
             {streamingText ? (
               <SimpleMarkdown content={streamingText} />
             ) : (
-              <div className="inline-flex items-center gap-2">
+              <>
                 {activeToolLabel ? (
                   <Wrench className="w-3.5 h-3.5 text-amber-300 animate-pulse shrink-0" />
                 ) : (
                   <Sparkles className="w-3.5 h-3.5 text-sky-400 animate-pulse shrink-0" />
                 )}
-                <span className="text-xs font-medium ai-shimmer-text">
+                <span className="text-xs font-medium leading-none ai-shimmer-text">
                   {activeToolLabel ?? "Đang suy nghĩ"}
                 </span>
                 <AiThinkingDots />
-              </div>
+              </>
             )}
           </div>
         )}
       </div>
 
       {errorMsg && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 flex items-center justify-between gap-2">
+        <div className="w-full rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <p className="text-xs text-rose-200 truncate">{errorMsg}</p>
+            <p className="text-xs text-rose-200 leading-none truncate">{errorMsg}</p>
           </div>
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
             aria-label="Đóng thông báo lỗi"
-            className="p-1 rounded text-rose-300/80 hover:text-rose-100 hover:bg-rose-500/20 transition-colors shrink-0"
+            className="p-1 rounded text-rose-300/80 hover:text-rose-100 hover:bg-rose-500/20 transition-colors shrink-0 flex items-center justify-center"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -885,9 +891,9 @@ export function AiChatCard() {
       {/* Chat Input */}
       <form
         onSubmit={handleFormSubmit}
-        className="flex items-end gap-2 pt-2.5 border-t border-dark-outline-variant"
+        className="flex items-center gap-2 pt-2.5 border-t border-dark-outline-variant"
       >
-        <div className="flex-1 flex items-end gap-1.5 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1.5 focus-within:border-dark-primary focus-within:ring-1 focus-within:ring-dark-primary/40 transition-colors">
+        <div className="flex-1 flex items-center gap-1.5 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1.5 focus-within:border-dark-primary focus-within:ring-1 focus-within:ring-dark-primary/40 transition-colors">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -899,7 +905,7 @@ export function AiChatCard() {
             }}
             onKeyDown={handleKeyDown}
             placeholder="Nhắn tin cho trợ lý AI..."
-            className="flex-1 resize-none bg-transparent px-2 py-1 text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
+            className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-5 text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
           />
           <button
             type="submit"

@@ -15,11 +15,6 @@ const CreateTrackSchema = z.object({
 
 const DEFAULT_TRACKS = [
   {
-    title: "Lofi Hip Hop Radio — Beats to Relax/Study",
-    youtube_url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
-    video_id: "jfKfPfyJRdk",
-  },
-  {
     title: "Synthwave Radio — Chill Synth / Focus",
     youtube_url: "https://www.youtube.com/watch?v=4xDzrJKXOOY",
     video_id: "4xDzrJKXOOY",

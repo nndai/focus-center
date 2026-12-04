@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Pencil,
   Plus,
   Trash2,
@@ -47,6 +48,21 @@ export function TasksCard() {
   const [editTime, setEditTime] = useState("");
 
   const [showYesterdayList, setShowYesterdayList] = useState(false);
+  const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
+
+  async function handleToggle(task: Task) {
+    if (togglingIds[task.id]) return;
+    setTogglingIds((prev) => ({ ...prev, [task.id]: true }));
+    try {
+      await toggleTask(task);
+    } finally {
+      setTogglingIds((prev) => {
+        const next = { ...prev };
+        delete next[task.id];
+        return next;
+      });
+    }
+  }
 
   const doneCount = tasksForSelectedDate.filter(
     (t) => t.status === "done"
@@ -250,18 +266,28 @@ export function TasksCard() {
                 );
               }
 
+              const isToggling = Boolean(togglingIds[task.id]);
+
               return (
                 <div
                   key={task.id}
-                  className="flex items-center justify-between gap-2 group px-2 py-1 -mx-1 rounded-md hover:bg-dark-surface-container/80 transition-colors"
+                  className="flex items-center group px-2 py-1 -mx-1 rounded-md hover:bg-dark-surface-container/80 transition-colors"
                 >
-                  <label className="inline-flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
-                    <input
-                      type="checkbox"
-                      checked={isDone}
-                      onChange={() => toggleTask(task)}
-                      className="w-4 h-4 rounded-sm bg-dark-surface-container border border-dark-outline text-success focus:ring-dark-primary focus:ring-offset-0 shrink-0 accent-[#22C55E]"
-                    />
+                  <label
+                    className={`inline-flex items-center gap-2.5 min-w-0 flex-1 ${
+                      isToggling ? "cursor-wait" : "cursor-pointer"
+                    }`}
+                  >
+                    {isToggling ? (
+                      <Loader2 className="w-4 h-4 text-dark-primary animate-spin shrink-0" />
+                    ) : (
+                      <input
+                        type="checkbox"
+                        checked={isDone}
+                        onChange={() => handleToggle(task)}
+                        className="w-4 h-4 rounded-sm bg-dark-surface-container border border-dark-outline text-success focus:ring-dark-primary focus:ring-offset-0 shrink-0 accent-[#22C55E]"
+                      />
+                    )}
                     <span
                       className={`text-sm truncate transition-colors ${
                         isDone
@@ -271,24 +297,24 @@ export function TasksCard() {
                     >
                       {task.title}
                     </span>
-                    {task.scheduled_time && (
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-tertiary shrink-0">
-                        {task.scheduled_time}
-                      </span>
-                    )}
                     {task.carried_from_id && (
                       <span className="font-mono text-[10px] text-dark-outline shrink-0">
                         • dời
                       </span>
                     )}
+                    {task.scheduled_time && (
+                      <span className="ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-tertiary shrink-0 transition-transform duration-200 ease-out">
+                        {task.scheduled_time}
+                      </span>
+                    )}
                   </label>
 
-                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                  <div className="flex items-center gap-0.5 max-w-0 opacity-0 ml-0 overflow-hidden group-hover:max-w-[52px] group-hover:opacity-100 group-hover:ml-1.5 transition-all duration-200 ease-out shrink-0">
                     <button
                       type="button"
                       onClick={() => startEdit(task)}
                       aria-label="Sửa nhiệm vụ"
-                      className="p-1 rounded text-dark-outline hover:text-dark-primary"
+                      className="p-1 rounded text-dark-outline hover:text-dark-primary shrink-0"
                     >
                       <Pencil className="w-3 h-3" />
                     </button>
@@ -296,7 +322,7 @@ export function TasksCard() {
                       type="button"
                       onClick={() => deleteTask(task.id)}
                       aria-label="Xóa nhiệm vụ"
-                      className="p-1 rounded text-dark-outline hover:text-red-400"
+                      className="p-1 rounded text-dark-outline hover:text-red-400 shrink-0"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>

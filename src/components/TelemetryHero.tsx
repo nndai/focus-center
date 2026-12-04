@@ -100,8 +100,25 @@ export function TelemetryHero() {
       : Moon;
 
   return (
-    <section className="md:col-span-2 bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2.5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <section className="relative md:col-span-2 bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2.5">
+      <button
+        type="button"
+        onClick={() => setSettingsOpen(true)}
+        title={
+          authMode === "owner"
+            ? "Cài đặt — Chế độ Chủ sở hữu (Ctrl + ,)"
+            : "Cài đặt — Chế độ Thử (Ctrl + ,)"
+        }
+        aria-label="Mở cài đặt"
+        className="group absolute top-2.5 right-2.5 w-7 h-7 rounded-md flex items-center justify-center text-dark-outline hover:text-dark-primary hover:bg-dark-surface-container/80 transition-colors"
+      >
+        <Settings className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
+        {authMode === "owner" && (
+          <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-success" />
+        )}
+      </button>
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pr-7">
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <GreetingIcon className="w-3.5 h-3.5 text-dark-primary shrink-0" />
@@ -117,35 +134,16 @@ export function TelemetryHero() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
-          <div className="flex items-baseline gap-1">
-            <span className="font-display text-4xl sm:text-5xl leading-none tracking-tight font-bold text-dark-on-surface tabular-nums">
-              {hh}:{mm}
-            </span>
-            <span className="font-mono text-xl sm:text-2xl text-dark-primary tabular-nums">
-              :{ss}
-            </span>
-            <span className="font-mono text-[11px] uppercase text-dark-outline ml-1">
-              UTC+7
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            title={
-              authMode === "owner"
-                ? "Cài đặt — Chế độ Chủ sở hữu (Ctrl + ,)"
-                : "Cài đặt — Chế độ Thử (Ctrl + ,)"
-            }
-            aria-label="Mở cài đặt"
-            className="group relative w-8 h-8 rounded btn-icon flex items-center justify-center"
-          >
-            <Settings className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
-            {authMode === "owner" && (
-              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-success" />
-            )}
-          </button>
+        <div className="flex items-baseline gap-1 shrink-0 self-start sm:self-center">
+          <span className="font-display text-4xl sm:text-5xl leading-none tracking-tight font-bold text-dark-on-surface tabular-nums">
+            {hh}:{mm}
+          </span>
+          <span className="font-mono text-xl sm:text-2xl text-dark-primary tabular-nums">
+            :{ss}
+          </span>
+          <span className="font-mono text-[11px] uppercase text-dark-outline ml-1">
+            UTC+7
+          </span>
         </div>
       </div>
 

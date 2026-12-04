@@ -141,19 +141,11 @@ export function createInitialGuestData(): GuestStoreData {
 
   const youtubeTracks: YoutubeTrack[] = [
     {
-      id: "yt-1",
-      title: "Lofi Hip Hop Radio — Beats to Study",
-      youtube_url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
-      video_id: "jfKfPfyJRdk",
-      sort_order: 1,
-      created_at: now,
-    },
-    {
       id: "yt-2",
-      title: "Synthwave Radio — Chill Focus",
+      title: "Synthwave Radio — Chill Synth / Focus",
       youtube_url: "https://www.youtube.com/watch?v=4xDzrJKXOOY",
       video_id: "4xDzrJKXOOY",
-      sort_order: 2,
+      sort_order: 1,
       created_at: now,
     },
   ];
@@ -210,6 +202,16 @@ export function loadGuestStore(): GuestStoreData {
       const init = createInitialGuestData();
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
       return init;
+    }
+    if (Array.isArray(parsed.youtubeTracks)) {
+      const cleaned = parsed.youtubeTracks.filter(
+        (t) => !(t.id === "yt-1" && t.video_id === "jfKfPfyJRdk")
+      );
+      if (cleaned.length !== parsed.youtubeTracks.length) {
+        parsed.youtubeTracks =
+          cleaned.length > 0 ? cleaned : createInitialGuestData().youtubeTracks;
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
     }
     return parsed;
   } catch {
