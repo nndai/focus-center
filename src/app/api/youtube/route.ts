@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { asc, count, eq, max } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getDb, withWrite, youtubeTracks } from "@/lib/db";
 import { parseYoutubeUrl } from "@/lib/youtube";
@@ -45,7 +46,8 @@ async function ensureDefaultTracks(): Promise<void> {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  return withApiLog("youtube", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -58,9 +60,11 @@ export async function GET() {
     .orderBy(asc(youtubeTracks.sort_order), asc(youtubeTracks.created_at))
     .all();
   return NextResponse.json({ tracks });
+  });
 }
 
 export async function POST(request: Request) {
+  return withApiLog("youtube", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -116,4 +120,5 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+  });
 }

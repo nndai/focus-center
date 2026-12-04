@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getAppConfig, setSetting } from "@/lib/settings";
 
@@ -22,65 +23,69 @@ const UpdateSettingsSchema = z.object({
     .optional(),
 });
 
-export async function GET() {
-  const isOwner = await isOwnerSession();
-  const config = await getAppConfig();
+export async function GET(request: Request) {
+  return withApiLog("settings", request, async () => {
+    const isOwner = await isOwnerSession();
+    const config = await getAppConfig();
 
-  return NextResponse.json({
-    mode: isOwner ? "owner" : "guest",
-    ownerName: isOwner ? config.ownerName : "Khách",
-    weather: isOwner
-      ? config.weather
-      : { city: config.weather.city, lat: 0, lon: 0 },
-    pomodoro: config.pomodoro,
-    aiConfigured: isOwner
-      ? Boolean(config.ai.apiKey)
-      : Boolean(config.guestAi.apiKey),
+    return NextResponse.json({
+      mode: isOwner ? "owner" : "guest",
+      ownerName: isOwner ? config.ownerName : "Khách",
+      weather: isOwner
+        ? config.weather
+        : { city: config.weather.city, lat: 0, lon: 0 },
+      pomodoro: config.pomodoro,
+      aiConfigured: isOwner
+        ? Boolean(config.ai.apiKey)
+        : Boolean(config.guestAi.apiKey),
+    });
   });
 }
 
 export async function PATCH(request: Request) {
-  const isOwner = await isOwnerSession();
-  if (!isOwner) {
-    return NextResponse.json(
-      { error: "Chỉ Chủ sở hữu mới có quyền thay đổi cài đặt." },
-      { status: 401 }
-    );
-  }
-
-  try {
-    const body = await request.json();
-    const parsed = UpdateSettingsSchema.safeParse(body);
-    if (!parsed.success) {
+  return withApiLog("settings", request, async () => {
+    const isOwner = await isOwnerSession();
+    if (!isOwner) {
       return NextResponse.json(
-        { error: "Dữ liệu cài đặt không hợp lệ." },
-        { status: 400 }
+        { error: "Chỉ Chủ sở hữu mới có quyền thay đổi cài đặt." },
+        { status: 401 }
       );
     }
 
-    const data = parsed.data;
-    if (data.ownerName !== undefined) {
-      await setSetting("owner_name", data.ownerName);
-    }
-    if (data.weather !== undefined) {
-      await setSetting("weather", data.weather);
-    }
-    if (data.pomodoro !== undefined) {
-      await setSetting("pomodoro", data.pomodoro);
-    }
+    try {
+      const body = await request.json();
+      const parsed = UpdateSettingsSchema.safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json(
+          { error: "Dữ liệu cài đặt không hợp lệ." },
+          { status: 400 }
+        );
+      }
 
-    const updated = await getAppConfig();
-    return NextResponse.json({
-      ok: true,
-      ownerName: updated.ownerName,
-      weather: updated.weather,
-      pomodoro: updated.pomodoro,
-      aiConfigured: Boolean(updated.ai.apiKey),
-    });
-  } catch {
-    return NextResponse.json(
-      { error: "Không thể lưu cài đặt." },
-      { status: 500 }
-    );
-  }
+      const data = parsed.data;
+      if (data.ownerName !== undefined) {
+        await setSetting("owner_name", data.ownerName);
+      }
+      if (data.weather !== undefined) {
+        await setSetting("weather", data.weather);
+      }
+      if (data.pomodoro !== undefined) {
+        await setSetting("pomodoro", data.pomodoro);
+      }
+
+      const updated = await getAppConfig();
+      return NextResponse.json({
+        ok: true,
+        ownerName: updated.ownerName,
+        weather: updated.weather,
+        pomodoro: updated.pomodoro,
+        aiConfigured: Boolean(updated.ai.apiKey),
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Không thể lưu cài đặt." },
+        { status: 500 }
+      );
+    }
+  });
 }

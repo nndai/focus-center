@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { and, count, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { focusSessions, getDb, withWrite } from "@/lib/db";
@@ -17,7 +18,8 @@ const CreateFocusSessionSchema = z.object({
   completed: z.boolean().default(true),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  return withApiLog("pomodoro", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -42,9 +44,11 @@ export async function GET() {
     focusMinutes: config.pomodoro.focusMinutes,
     breakMinutes: config.pomodoro.breakMinutes,
   });
+  });
 }
 
 export async function POST(request: Request) {
+  return withApiLog("pomodoro", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -110,4 +114,5 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+  });
 }

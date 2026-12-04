@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { and, eq, max } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { getDb, tasks, withWrite } from "@/lib/db";
@@ -24,6 +25,7 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -124,12 +126,14 @@ export async function PATCH(
       { status: 500 }
     );
   }
+  });
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -139,4 +143,5 @@ export async function DELETE(
     writeDb.update(tasks).set({ is_deleted: 1 }).where(eq(tasks.id, id)).run();
   });
   return NextResponse.json({ ok: true });
+  });
 }

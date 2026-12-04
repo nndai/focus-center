@@ -45,6 +45,7 @@ jobs:
           mkdir -p dist-bundle/standalone/.next/static
           mkdir -p dist-bundle/standalone/node_modules/sql.js/dist
           mkdir -p dist-bundle/standalone/drizzle
+          mkdir -p dist-bundle/logs
           cp -r .next/standalone/* dist-bundle/standalone/
           cp -r .next/static/* dist-bundle/standalone/.next/static/
           cp -r drizzle/* dist-bundle/standalone/drizzle/

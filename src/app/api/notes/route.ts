@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { desc, eq, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { dailyNotes, getDb, withWrite } from "@/lib/db";
@@ -14,6 +15,7 @@ const PutNoteSchema = z.object({
 });
 
 export async function GET(request: Request) {
+  return withApiLog("notes", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -40,9 +42,11 @@ export async function GET(request: Request) {
     note: note ?? { id: "", note_date: date, content: "", updated_at: "" },
     recentDates: recentRows.map((r) => r.note_date),
   });
+  });
 }
 
 export async function PUT(request: Request) {
+  return withApiLog("notes", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -83,4 +87,5 @@ export async function PUT(request: Request) {
       { status: 500 }
     );
   }
+  });
 }

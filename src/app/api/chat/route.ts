@@ -14,9 +14,11 @@ import {
   getToolStatusLabel,
   type AiClientAction,
 } from "@/lib/ai/tools";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { chatMessages, getDb, memories, tasks, withWrite } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import {
   consumeGuestQuota,
   getClientIp,
@@ -185,68 +187,73 @@ function sseEncode(event: Record<string, unknown>): Uint8Array {
 }
 
 export async function GET(request: Request) {
-  const isOwner = await isOwnerSession();
-  const config = await getAppConfig();
+  return withApiLog("chat", request, async () => {
+    const isOwner = await isOwnerSession();
+    const config = await getAppConfig();
 
-  if (!isOwner) {
-    const ip = getClientIp(request);
+    if (!isOwner) {
+      const ip = getClientIp(request);
+      return NextResponse.json({
+        mode: "guest",
+        remainingMessages: getGuestRemaining(ip),
+        aiConfigured: Boolean(config.guestAi.apiKey),
+      });
+    }
+
+    const aiConfigured = Boolean(config.ai.apiKey);
+
+    const today = getTodayDateStr();
+    const db = await getDb();
+    const messages = db
+      .select()
+      .from(chatMessages)
+      .orderBy(desc(chatMessages.created_at))
+      .limit(100)
+      .all()
+      .reverse();
+
+    const memRow = db.select({ cnt: count() }).from(memories).get();
+    const todayTasks = db
+      .select({ status: tasks.status })
+      .from(tasks)
+      .where(and(eq(tasks.is_deleted, 0), eq(tasks.task_date, today)))
+      .all();
+
+    const todayTotal = todayTasks.length;
+    const todayDone = todayTasks.filter((t) => t.status === "done").length;
+
     return NextResponse.json({
-      mode: "guest",
-      remainingMessages: getGuestRemaining(ip),
-      aiConfigured: Boolean(config.guestAi.apiKey),
+      mode: "owner",
+      messages,
+      contextEpoch: config.chatContextEpoch,
+      memoryCount: memRow?.cnt ?? 0,
+      todayDone,
+      todayTotal,
+      aiConfigured,
     });
-  }
-
-  const aiConfigured = Boolean(config.ai.apiKey);
-
-  const today = getTodayDateStr();
-  const db = await getDb();
-  const messages = db
-    .select()
-    .from(chatMessages)
-    .orderBy(desc(chatMessages.created_at))
-    .limit(100)
-    .all()
-    .reverse();
-
-  const memRow = db.select({ cnt: count() }).from(memories).get();
-  const todayTasks = db
-    .select({ status: tasks.status })
-    .from(tasks)
-    .where(and(eq(tasks.is_deleted, 0), eq(tasks.task_date, today)))
-    .all();
-
-  const todayTotal = todayTasks.length;
-  const todayDone = todayTasks.filter((t) => t.status === "done").length;
-
-  return NextResponse.json({
-    mode: "owner",
-    messages,
-    contextEpoch: config.chatContextEpoch,
-    memoryCount: memRow?.cnt ?? 0,
-    todayDone,
-    todayTotal,
-    aiConfigured,
   });
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isOwnerSession())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const body = await request.json();
-    if (body?.action === "reset_context") {
-      const config = await getAppConfig();
-      const nextEpoch = config.chatContextEpoch + 1;
-      await setSetting("chat_context_epoch", nextEpoch);
-      return NextResponse.json({ contextEpoch: nextEpoch });
+  return withApiLog("chat", request, async () => {
+    if (!(await isOwnerSession())) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "Bad request" }, { status: 400 });
-  }
+
+    try {
+      const body = await request.json();
+      if (body?.action === "reset_context") {
+        const config = await getAppConfig();
+        const nextEpoch = config.chatContextEpoch + 1;
+        await setSetting("chat_context_epoch", nextEpoch);
+        logger.info("chat", "owner_context_reset", { contextEpoch: nextEpoch });
+        return NextResponse.json({ contextEpoch: nextEpoch });
+      }
+      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    } catch {
+      return NextResponse.json({ error: "Bad request" }, { status: 400 });
+    }
+  });
 }
 
 const PostChatSchema = z.object({
@@ -263,42 +270,45 @@ const PostChatSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const isOwner = await isOwnerSession();
-  const config = await getAppConfig();
+  return withApiLog("chat", request, async () => {
+    const isOwner = await isOwnerSession();
+    const config = await getAppConfig();
+    const ip = getClientIp(request);
+    const chatStart = Date.now();
 
-  let parsedBody: z.infer<typeof PostChatSchema>;
-  try {
-    const json = await request.json();
-    parsedBody = PostChatSchema.parse(json);
-  } catch {
-    return NextResponse.json(
-      { error: "Tin nhắn không hợp lệ." },
-      { status: 400 }
-    );
-  }
-
-  // GUEST MODE (rate-limited, zero DB access, separate GUEST_AI_API_KEY)
-  if (!isOwner) {
-    if (parsedBody.message.length > config.limits.guestMaxInputChars) {
+    let parsedBody: z.infer<typeof PostChatSchema>;
+    try {
+      const json = await request.json();
+      parsedBody = PostChatSchema.parse(json);
+    } catch {
       return NextResponse.json(
-        {
-          error: `Chế độ thử giới hạn tối đa ${config.limits.guestMaxInputChars} ký tự mỗi tin nhắn.`,
-        },
+        { error: "Tin nhắn không hợp lệ." },
         { status: 400 }
       );
     }
 
-    const ip = getClientIp(request);
-    if (getGuestRemaining(ip) <= 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Bạn đã dùng hết lượt chat thử hôm nay. Mở Settings (Ctrl + ,) để đăng nhập chế độ Chủ sở hữu.",
-        },
-        { status: 429 }
-      );
-    }
-    const remaining = consumeGuestQuota(ip);
+    // GUEST MODE (rate-limited, zero DB access, separate GUEST_AI_API_KEY)
+    if (!isOwner) {
+      if (parsedBody.message.length > config.limits.guestMaxInputChars) {
+        return NextResponse.json(
+          {
+            error: `Chế độ thử giới hạn tối đa ${config.limits.guestMaxInputChars} ký tự mỗi tin nhắn.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (getGuestRemaining(ip) <= 0) {
+        logger.warn("chat", "guest_quota_exceeded", { ip });
+        return NextResponse.json(
+          {
+            error:
+              "Bạn đã dùng hết lượt chat thử hôm nay. Mở Settings (Ctrl + ,) để đăng nhập chế độ Chủ sở hữu.",
+          },
+          { status: 429 }
+        );
+      }
+      const remaining = consumeGuestQuota(ip);
 
     const stream = new ReadableStream({
       async start(controller) {
@@ -347,12 +357,26 @@ export async function POST(request: Request) {
                 }
               }
             }
-          } catch {
+          } catch (err) {
+            logger.error("chat", "guest_ai_error", {
+              ip,
+              model: config.guestAi.model,
+              durationMs: Date.now() - chatStart,
+              error: err,
+            });
             reply =
               "Không thể kết nối tới AI Provider lúc này. Vui lòng thử lại sau.";
             controller.enqueue(sseEncode({ type: "delta", content: reply }));
           }
         }
+
+        logger.info("chat", "guest_chat_done", {
+          ip,
+          model: config.guestAi.model,
+          remainingMessages: remaining,
+          replyChars: reply.length,
+          durationMs: Date.now() - chatStart,
+        });
 
         controller.enqueue(
           sseEncode({
@@ -520,7 +544,20 @@ export async function POST(request: Request) {
               })
             );
           }
+          logger.info("chat", "owner_chat_done", {
+            model: config.ai.model,
+            epoch,
+            toolCalls: totalToolCalls,
+            mutated: Array.from(mutatedSet),
+            durationMs: Date.now() - chatStart,
+          });
         } catch (err) {
+          logger.error("chat", "owner_ai_error", {
+            model: config.ai.model,
+            epoch,
+            durationMs: Date.now() - chatStart,
+            error: err,
+          });
           finalReply = `Không thể kết nối AI Provider: ${
             err instanceof Error ? err.message : "Lỗi không xác định"
           }`;
@@ -566,5 +603,6 @@ export async function POST(request: Request) {
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
     },
+  });
   });
 }

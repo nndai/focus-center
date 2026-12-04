@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { addDays, getTodayDateStr } from "@/lib/date";
 import { getDb, tasks, withWrite } from "@/lib/db";
@@ -36,6 +37,7 @@ const BatchTaskSchema = z.object({
 });
 
 export async function GET(request: Request) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -100,9 +102,11 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json({ tasks: taskList, yesterdayUnfinished });
+  });
 }
 
 export async function POST(request: Request) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -162,4 +166,5 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  });
 }

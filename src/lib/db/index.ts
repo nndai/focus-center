@@ -3,6 +3,7 @@ import path from "node:path";
 import { drizzle, type SQLJsDatabase } from "drizzle-orm/sql-js";
 import { migrate } from "drizzle-orm/sql-js/migrator";
 import initSqlJs, { type Database } from "sql.js";
+import { logger } from "@/lib/logger";
 import * as schema from "./schema";
 
 export * from "./schema";
@@ -47,11 +48,17 @@ function backupInvalidDb(dbFilePath: string, reason: string): void {
   const backupPath = `${dbFilePath}.error-${Date.now()}.bak`;
   try {
     fs.copyFileSync(dbFilePath, backupPath);
-    console.error(
-      `[db] Invalid or non-Drizzle database detected (${reason}). Backed up to ${backupPath} and creating a fresh database.`
-    );
+    logger.error("db", "invalid_db_backed_up", {
+      reason,
+      backupPath,
+      dbFilePath,
+    });
   } catch (err) {
-    console.error("[db] Failed to backup invalid database:", err);
+    logger.error("db", "invalid_db_backup_failed", {
+      reason,
+      dbFilePath,
+      error: err,
+    });
   }
 }
 
@@ -113,6 +120,7 @@ async function openDatabase(): Promise<DbSingleton> {
   }
 
   saveDatabaseSync(sqlite, dbFilePath);
+  logger.info("db", "database_ready", { dbFilePath });
   return { sqlite, db, dbFilePath };
 }
 
