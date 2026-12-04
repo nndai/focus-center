@@ -1,7 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, RotateCcw } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUp,
+  Bot,
+  ListChecks,
+  RotateCcw,
+  Sparkles,
+  StickyNote,
+  WifiOff,
+  Wrench,
+  X,
+} from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
 import type { ChatMessage } from "@/lib/types";
@@ -372,6 +383,39 @@ function SimpleMarkdown({ content }: { content: string }) {
   );
 }
 
+const THINKING_DOTS = [
+  { color: "bg-sky-400", delay: "0ms" },
+  { color: "bg-indigo-400", delay: "160ms" },
+  { color: "bg-emerald-400", delay: "320ms" },
+];
+
+function AiThinkingDots() {
+  return (
+    <span className="inline-flex items-center gap-1" aria-hidden="true">
+      {THINKING_DOTS.map((dot, idx) => (
+        <span
+          key={idx}
+          style={{ animationDelay: dot.delay }}
+          className={`w-1.5 h-1.5 rounded-full ai-dot-wave ${dot.color}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function parseProviderError(content: string): { isError: boolean; detail: string } {
+  if (content.startsWith("Không thể kết nối AI Provider:")) {
+    return {
+      isError: true,
+      detail: content.replace("Không thể kết nối AI Provider:", "").trim(),
+    };
+  }
+  if (content.startsWith("Không thể kết nối tới AI Provider")) {
+    return { isError: true, detail: content };
+  }
+  return { isError: false, detail: "" };
+}
+
 /**
  * AI Assistant chat card with SSE streaming, full Markdown rendering, and silent DB/music tool sync.
  */
@@ -398,6 +442,7 @@ export function AiChatCard() {
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState("");
+  const [activeToolLabel, setActiveToolLabel] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
@@ -463,6 +508,7 @@ export function AiChatCard() {
 
       setStreaming(true);
       setStreamingText("");
+      setActiveToolLabel(null);
 
       try {
         const res = await fetch("/api/chat", {
@@ -515,6 +561,8 @@ export function AiChatCard() {
               const evt = JSON.parse(dataLine.slice(6)) as {
                 type: string;
                 content?: string;
+                name?: string;
+                label?: string;
                 message?: ChatMessage;
                 mutated?: string[];
                 remainingMessages?: number;
@@ -526,7 +574,12 @@ export function AiChatCard() {
                   autoplay: boolean;
                 };
               };
-              if (evt.type === "delta" && evt.content) {
+              if (evt.type === "tool") {
+                setActiveToolLabel(
+                  evt.label || (evt.name ? `Đang chạy ${evt.name}` : "Đang xử lý công cụ")
+                );
+              } else if (evt.type === "delta" && evt.content) {
+                setActiveToolLabel(null);
                 accumulated += evt.content;
                 setStreamingText(accumulated);
               } else if (evt.type === "done" && evt.message) {
@@ -581,6 +634,7 @@ export function AiChatCard() {
       } finally {
         setStreaming(false);
         setStreamingText("");
+        setActiveToolLabel(null);
       }
     },
     [
@@ -652,7 +706,7 @@ export function AiChatCard() {
       {/* Compact Top Info Strip */}
       <header className="flex items-center justify-between gap-2 pb-2.5 border-b border-dark-outline-variant">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-md bg-dark-primary/15 border border-dark-primary/35 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-dark-primary/25 via-indigo-500/20 to-violet-500/20 border border-dark-primary/40 flex items-center justify-center shrink-0">
             <Bot className="w-4 h-4 text-dark-primary" />
           </div>
           <div className="flex flex-col min-w-0">
@@ -661,9 +715,17 @@ export function AiChatCard() {
                 TRỢ LÝ AI
               </h2>
               <span
-                className={`w-1.5 h-1.5 rounded-full bg-success shrink-0 ${streaming ? "animate-pulse" : ""
+                className={`inline-flex items-center gap-1 font-mono text-[9px] px-1.5 py-0.5 rounded-full border ${streaming
+                    ? "bg-sky-500/15 border-sky-400/40 text-sky-300"
+                    : "bg-success/10 border-success/30 text-success"
                   }`}
-              />
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${streaming ? "bg-sky-400 animate-ping" : "bg-success"
+                    }`}
+                />
+                <span>{streaming ? "ĐANG XỬ LÝ" : "SẴN SÀNG"}</span>
+              </span>
             </div>
             <p className="font-mono text-[10px] text-dark-outline truncate">
               {authMode === "owner"
@@ -691,6 +753,9 @@ export function AiChatCard() {
       >
         {messages.length === 0 && !streaming && (
           <div className="my-auto text-center px-3 py-6 flex flex-col items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-dark-primary/20 via-violet-500/20 to-emerald-400/15 border border-dark-primary/35 flex items-center justify-center shadow-[0_0_20px_rgba(79,139,255,0.18)]">
+              <Sparkles className="w-5 h-5 text-dark-primary" />
+            </div>
             <div>
               <p className="text-sm font-medium text-dark-on-surface">
                 Chào bạn! Bạn cần mình giúp gì hôm nay?
@@ -701,22 +766,38 @@ export function AiChatCard() {
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               {[
-                "Tóm tắt việc cần làm hôm nay",
-                "Đọc ghi chú hôm nay",
-                "Lên lịch tập trung buổi chiều",
-              ].map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => {
-                    setInput(prompt);
-                    textareaRef.current?.focus();
-                  }}
-                  className="px-2.5 py-1 rounded-md bg-dark-surface-container border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-primary transition-colors"
-                >
-                  {prompt}
-                </button>
-              ))}
+                {
+                  text: "Tóm tắt việc cần làm hôm nay",
+                  icon: ListChecks,
+                  iconCls: "text-sky-400",
+                },
+                {
+                  text: "Đọc ghi chú hôm nay",
+                  icon: StickyNote,
+                  iconCls: "text-amber-300",
+                },
+                {
+                  text: "Lên lịch tập trung buổi chiều",
+                  icon: Sparkles,
+                  iconCls: "text-violet-400",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.text}
+                    type="button"
+                    onClick={() => {
+                      setInput(item.text);
+                      textareaRef.current?.focus();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-dark-surface-container border border-dark-outline-variant text-[11px] text-dark-on-surface-variant hover:border-dark-primary hover:text-dark-on-surface transition-colors"
+                  >
+                    <Icon className={`w-3 h-3 shrink-0 ${item.iconCls}`} />
+                    <span>{item.text}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -738,34 +819,79 @@ export function AiChatCard() {
               )}
 
               {msg.role === "user" ? (
-                <div className="self-end max-w-[85%] rounded bg-dark-surface-container-high border border-dark-outline-variant px-3 py-2">
+                <div className="self-end max-w-[85%] rounded-lg bg-dark-surface-container-high border border-dark-primary/30 px-3 py-2">
                   <p className="text-[13px] text-dark-on-surface whitespace-pre-wrap break-words">
                     {msg.content}
                   </p>
                 </div>
-              ) : (
-                <div className="self-start w-full rounded-lg bg-dark-surface-container border border-dark-outline-variant px-3.5 py-2.5">
-                  <SimpleMarkdown content={msg.content} />
-                </div>
-              )}
+              ) : (() => {
+                const providerErr = parseProviderError(msg.content);
+                if (providerErr.isError) {
+                  return (
+                    <div className="self-start w-full rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 flex items-start gap-2.5">
+                      <div className="w-7 h-7 rounded-md bg-rose-500/20 border border-rose-500/35 flex items-center justify-center shrink-0 mt-0.5">
+                        <WifiOff className="w-3.5 h-3.5 text-rose-400" />
+                      </div>
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="text-xs font-semibold text-rose-300">
+                          Không thể kết nối AI Provider
+                        </span>
+                        <p className="text-xs text-rose-200/85 break-words">
+                          {providerErr.detail ||
+                            "Vui lòng kiểm tra cấu hình hoặc kết nối mạng."}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="self-start w-full rounded-lg bg-dark-surface-container border border-dark-outline-variant px-3.5 py-2.5">
+                    <SimpleMarkdown content={msg.content} />
+                  </div>
+                );
+              })()}
             </React.Fragment>
           );
         })}
 
         {streaming && (
-          <div className="self-start w-full rounded-lg bg-dark-surface-container border border-dark-outline-variant px-3 py-2.5">
+          <div className="self-start w-full rounded-lg bg-dark-surface-container border border-dark-primary/40 px-3.5 py-2.5">
             {streamingText ? (
               <SimpleMarkdown content={streamingText} />
             ) : (
-              <span className="font-mono text-xs text-dark-outline animate-pulse">
-                Đang suy nghĩ...
-              </span>
+              <div className="inline-flex items-center gap-2">
+                {activeToolLabel ? (
+                  <Wrench className="w-3.5 h-3.5 text-amber-300 animate-pulse shrink-0" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-sky-400 animate-pulse shrink-0" />
+                )}
+                <span className="text-xs font-medium ai-shimmer-text">
+                  {activeToolLabel ?? "Đang suy nghĩ"}
+                </span>
+                <AiThinkingDots />
+              </div>
             )}
           </div>
         )}
       </div>
 
-      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
+      {errorMsg && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <p className="text-xs text-rose-200 truncate">{errorMsg}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            aria-label="Đóng thông báo lỗi"
+            className="p-1 rounded text-rose-300/80 hover:text-rose-100 hover:bg-rose-500/20 transition-colors shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Chat Input */}
       <form
@@ -783,7 +909,7 @@ export function AiChatCard() {
               e.target.style.height = `${Math.min(96, e.target.scrollHeight)}px`;
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Nhắn tin cho trợ lý AI (Enter để gửi)..."
+            placeholder="Nhắn tin cho trợ lý AI..."
             className="flex-1 resize-none bg-transparent px-2 py-1 text-sm text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
           />
           <button

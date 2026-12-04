@@ -89,7 +89,7 @@ export function YoutubePlayerCard() {
       <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2">
         <header className="flex items-center justify-between gap-2">
           <h2 className="font-mono text-[11px] uppercase text-dark-outline truncate">
-            ÂM NHẠC • YOUTUBE
+            ÂM NHẠC
           </h2>
           <button
             type="button"
@@ -109,11 +109,15 @@ export function YoutubePlayerCard() {
           {activeVideoId ? (
             <iframe
               key={`${activeVideoId}-${autoplayNonce}`}
-              src={`https://www.youtube.com/embed/${activeVideoId}?rel=0${
-                autoplayNonce ? "&autoplay=1" : ""
-              }`}
+              src={`https://www.youtube.com/embed/${activeVideoId}?rel=0&modestbranding=1&playsinline=1${autoplayNonce ? "&autoplay=1" : ""
+                }`}
               title={activeTitle}
-              className="w-full h-full"
+              className="block border-0 origin-top-left"
+              style={{
+                width: "142.857%",
+                height: "142.857%",
+                transform: "scale(0.7)",
+              }}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
@@ -211,11 +215,10 @@ export function YoutubePlayerCard() {
                 return (
                   <div
                     key={track.id}
-                    className={`flex items-center justify-between gap-2 rounded px-3 py-2 border text-xs transition-colors ${
-                      isActive
+                    className={`flex items-center justify-between gap-2 rounded px-3 py-2 border text-xs transition-colors ${isActive
                         ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
                         : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface hover:border-dark-outline"
-                    }`}
+                      }`}
                   >
                     <button
                       type="button"

@@ -121,7 +121,7 @@ export function PomodoroCard() {
         typeof Notification !== "undefined" &&
         Notification.permission === "default"
       ) {
-        Notification.requestPermission().catch(() => {});
+        Notification.requestPermission().catch(() => { });
       }
       startedAtRef.current = new Date().toISOString();
       targetEndAtRef.current = Date.now() + remainingSec * 1000;
@@ -165,18 +165,17 @@ export function PomodoroCard() {
         <div className="flex items-center gap-1.5">
           <Timer className="w-3.5 h-3.5 text-dark-primary" />
           <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-            POMODORO • TẬP TRUNG
+            POMODORO
           </h2>
         </div>
 
         <div className="flex items-center gap-1">
           {/* Focus duration pill with inline - / + when selected & idle */}
           <div
-            className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${
-              mode === "focus"
+            className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${mode === "focus"
                 ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
                 : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
-            }`}
+              }`}
           >
             {mode === "focus" && !running && (
               <button
@@ -211,11 +210,10 @@ export function PomodoroCard() {
 
           {/* Break duration pill with inline - / + when selected & idle */}
           <div
-            className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${
-              mode === "break"
+            className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${mode === "break"
                 ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
                 : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
-            }`}
+              }`}
           >
             {mode === "break" && !running && (
               <button
@@ -256,14 +254,12 @@ export function PomodoroCard() {
             {mm}:{ss}
           </span>
           <span
-            className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${
-              running ? "text-dark-tertiary" : "text-success"
-            }`}
+            className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${running ? "text-dark-tertiary" : "text-success"
+              }`}
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                running ? "bg-dark-tertiary animate-pulse" : "bg-success"
-              }`}
+              className={`w-1.5 h-1.5 rounded-full ${running ? "bg-dark-tertiary animate-pulse" : "bg-success"
+                }`}
             />
             <span>
               {running

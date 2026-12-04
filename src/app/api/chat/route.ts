@@ -17,6 +17,24 @@ import type { ChatMessage } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+const TOOL_STATUS_LABELS: Record<string, string> = {
+  get_tasks: "Đang đọc nhiệm vụ",
+  create_tasks: "Đang tạo nhiệm vụ",
+  update_task: "Đang cập nhật nhiệm vụ",
+  delete_task: "Đang xóa nhiệm vụ",
+  carry_unfinished_tasks: "Đang dời nhiệm vụ",
+  get_daily_note: "Đang đọc ghi chú",
+  save_daily_note: "Đang lưu ghi chú",
+  save_memory: "Đang lưu ghi nhớ",
+  delete_memory: "Đang xóa ghi nhớ",
+  get_analytics_and_farm: "Đang xem thống kê & nông trại",
+  get_youtube_tracks: "Đang đọc danh sách nhạc",
+  search_youtube_music: "Đang tìm nhạc YouTube",
+  add_youtube_track: "Đang thêm nhạc YouTube",
+  delete_youtube_track: "Đang xóa nhạc YouTube",
+  play_youtube_music: "Đang phát nhạc YouTube",
+};
+
 const guestRateMap = new Map<string, { date: string; count: number }>();
 
 function getGuestLimit(): number {
@@ -284,6 +302,15 @@ export async function POST(request: Request) {
             if (choice.tool_calls && choice.tool_calls.length > 0) {
               messages.push(choice);
               for (const tc of choice.tool_calls) {
+                controller.enqueue(
+                  sseEncode({
+                    type: "tool",
+                    name: tc.function.name,
+                    label:
+                      TOOL_STATUS_LABELS[tc.function.name] ??
+                      `Đang chạy ${tc.function.name}`,
+                  })
+                );
                 let args: Record<string, unknown> = {};
                 try {
                   args = JSON.parse(tc.function.arguments || "{}");
