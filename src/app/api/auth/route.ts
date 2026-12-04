@@ -7,6 +7,12 @@ import {
   isOwnerSession,
   verifyOwnerPassword,
 } from "@/lib/auth";
+import {
+  checkAuthRateLimit,
+  clearAuthFailures,
+  getClientIp,
+  recordAuthFailure,
+} from "@/lib/rate-limit";
 
 const UnlockSchema = z.object({
   password: z.string().min(1),
@@ -22,6 +28,21 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const limitStatus = checkAuthRateLimit(ip);
+  if (!limitStatus.allowed) {
+    const minutes = Math.max(1, Math.ceil(limitStatus.retryAfterSec / 60));
+    return NextResponse.json(
+      {
+        error: `Bạn đã thử sai quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limitStatus.retryAfterSec) },
+      }
+    );
+  }
+
   try {
     const body = await request.json();
     const parsed = UnlockSchema.safeParse(body);
@@ -33,19 +54,21 @@ export async function POST(request: Request) {
     }
 
     if (!verifyOwnerPassword(parsed.data.password)) {
+      recordAuthFailure(ip);
       return NextResponse.json(
         { error: "Mật khẩu không chính xác." },
         { status: 401 }
       );
     }
 
+    clearAuthFailures(ip);
     const token = createOwnerSessionToken();
     const response = NextResponse.json({ ok: true, mode: "owner" });
     response.cookies.set(OWNER_COOKIE_NAME, token, getOwnerCookieOptions());
     return response;
   } catch {
     return NextResponse.json(
-      { error: "Yêu cầu không hợp lệ." },
+      { error: "Yêu cầu không hợp lệ hoặc máy chủ chưa cấu hình bảo mật." },
       { status: 400 }
     );
   }

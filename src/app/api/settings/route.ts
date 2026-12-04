@@ -29,7 +29,9 @@ export async function GET() {
   return NextResponse.json({
     mode: isOwner ? "owner" : "guest",
     ownerName: isOwner ? config.ownerName : "Khách",
-    weather: config.weather,
+    weather: isOwner
+      ? config.weather
+      : { city: config.weather.city, lat: 0, lon: 0 },
     pomodoro: config.pomodoro,
     aiConfigured: isOwner
       ? Boolean(config.ai.apiKey)

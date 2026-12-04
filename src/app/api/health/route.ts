@@ -13,10 +13,15 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
+    const isProd = process.env.NODE_ENV === "production";
     return NextResponse.json(
       {
         status: "error",
-        message: error instanceof Error ? error.message : "Database error",
+        message: isProd
+          ? "Database error"
+          : error instanceof Error
+            ? error.message
+            : "Database error",
       },
       { status: 500 }
     );

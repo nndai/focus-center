@@ -17,6 +17,11 @@ import {
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { chatMessages, getDb, memories, tasks, withWrite } from "@/lib/db";
+import {
+  consumeGuestQuota,
+  getClientIp,
+  getGuestRemaining,
+} from "@/lib/rate-limit";
 import { getAppConfig, getSetting, setSetting } from "@/lib/settings";
 import type { ChatMessage } from "@/lib/types";
 
@@ -173,40 +178,6 @@ Return strict JSON only:
   } catch {
     return { recentRows, summary: cached?.summary ?? null };
   }
-}
-
-const guestRateMap = new Map<string, { date: string; count: number }>();
-
-function getGuestLimit(): number {
-  const n = Number(process.env.GUEST_AI_DAILY_LIMIT);
-  return Number.isFinite(n) && n > 0 ? n : 5;
-}
-
-function getClientIp(request: Request): string {
-  const fwd = request.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return request.headers.get("x-real-ip") || "local-guest";
-}
-
-function getGuestRemaining(ip: string): number {
-  const today = getTodayDateStr();
-  const entry = guestRateMap.get(ip);
-  const limit = getGuestLimit();
-  if (!entry || entry.date !== today) return limit;
-  return Math.max(0, limit - entry.count);
-}
-
-function consumeGuestQuota(ip: string): number {
-  const today = getTodayDateStr();
-  const limit = getGuestLimit();
-  const entry = guestRateMap.get(ip);
-  if (!entry || entry.date !== today) {
-    guestRateMap.set(ip, { date: today, count: 1 });
-    return limit - 1;
-  }
-  entry.count += 1;
-  guestRateMap.set(ip, entry);
-  return Math.max(0, limit - entry.count);
 }
 
 function sseEncode(event: Record<string, unknown>): Uint8Array {
