@@ -119,10 +119,10 @@ export function TelemetryHero() {
 
         <div className="flex items-center gap-3 shrink-0 self-start sm:self-center">
           <div className="flex items-baseline gap-1">
-            <span className="font-display text-3xl sm:text-4xl font-bold text-dark-on-surface tabular-nums">
+            <span className="font-display text-4xl sm:text-5xl leading-none tracking-tight font-bold text-dark-on-surface tabular-nums">
               {hh}:{mm}
             </span>
-            <span className="font-mono text-lg text-dark-primary tabular-nums">
+            <span className="font-mono text-xl sm:text-2xl text-dark-primary tabular-nums">
               :{ss}
             </span>
             <span className="font-mono text-[11px] uppercase text-dark-outline ml-1">

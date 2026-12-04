@@ -4,8 +4,7 @@ import { z } from "zod";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { queryOne, runMutation } from "@/lib/db";
-import { awardTaskCompletion } from "@/lib/farm";
-import type { FarmRewardResult, Task } from "@/lib/types";
+import type { Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -90,33 +89,23 @@ export async function PATCH(
         : existing.scheduled_time;
     const nextStatus = data.status ?? existing.status;
 
-    let nextRewardClaimed = existing.reward_claimed;
     let nextCompletedAt = existing.completed_at;
-    let farmReward: FarmRewardResult | null = null;
-    let farm = null;
 
     if (nextStatus === "done" && existing.status !== "done") {
       nextCompletedAt = now;
-      if (existing.reward_claimed === 0) {
-        nextRewardClaimed = 1;
-        const awarded = await awardTaskCompletion();
-        farmReward = awarded.reward;
-        farm = awarded.farm;
-      }
     } else if (nextStatus === "todo" && existing.status === "done") {
       nextCompletedAt = null;
     }
 
     await runMutation(
       `UPDATE tasks
-       SET title = ?, task_date = ?, scheduled_time = ?, status = ?, reward_claimed = ?, completed_at = ?
+       SET title = ?, task_date = ?, scheduled_time = ?, status = ?, completed_at = ?
        WHERE id = ?`,
       [
         nextTitle,
         nextDate,
         nextTime,
         nextStatus,
-        nextRewardClaimed,
         nextCompletedAt,
         id,
       ]
@@ -125,7 +114,7 @@ export async function PATCH(
     const updated = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
       id,
     ]);
-    return NextResponse.json({ task: updated, farmReward, farm });
+    return NextResponse.json({ task: updated });
   } catch {
     return NextResponse.json(
       { error: "Không thể cập nhật nhiệm vụ." },

@@ -105,7 +105,7 @@ export function YoutubePlayerCard() {
         </header>
 
         {/* Compact Direct YouTube Embed */}
-        <div className="relative rounded overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest h-32 w-full">
+        <div className="relative rounded overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest h-52 w-full">
           {activeVideoId ? (
             <iframe
               key={`${activeVideoId}-${autoplayNonce}`}
@@ -114,9 +114,9 @@ export function YoutubePlayerCard() {
               title={activeTitle}
               className="block border-0 origin-top-left"
               style={{
-                width: "142.857%",
-                height: "142.857%",
-                transform: "scale(0.7)",
+                width: "133.333%",
+                height: "133.333%",
+                transform: "scale(0.75)",
               }}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen

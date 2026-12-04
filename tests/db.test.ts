@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { queryAll, queryOne, runMutation } from "@/lib/db";
-import type { FarmState, Task } from "@/lib/types";
+import type { Task } from "@/lib/types";
 
 describe("Portable SQLite (sql.js) layer", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "focus-center-test-"));
@@ -19,13 +19,9 @@ describe("Portable SQLite (sql.js) layer", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("initializes schema and seeds farm_state", async () => {
-    const farm = await queryOne<FarmState>(
-      "SELECT * FROM farm_state WHERE id = 'main'"
-    );
-    expect(farm).not.toBeNull();
-    expect(farm?.name).toBe("Milo");
-    expect(farm?.level).toBe(1);
+  it("initializes schema and persists database file", async () => {
+    const check = await queryOne<{ ok: number }>("SELECT 1 AS ok");
+    expect(check?.ok).toBe(1);
     expect(fs.existsSync(testDbPath)).toBe(true);
   });
 

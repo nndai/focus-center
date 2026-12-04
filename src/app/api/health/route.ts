@@ -3,12 +3,10 @@ import { queryOne } from "@/lib/db";
 
 export async function GET() {
   try {
-    const farm = await queryOne<{ id: string }>(
-      "SELECT id FROM farm_state WHERE id = 'main'"
-    );
+    const check = await queryOne<{ ok: number }>("SELECT 1 AS ok");
     return NextResponse.json({
       status: "ok",
-      db: farm ? "connected" : "empty",
+      db: check?.ok === 1 ? "connected" : "empty",
       uptimeSec: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     });

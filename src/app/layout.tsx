@@ -23,7 +23,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Focus Center — Không gian cá nhân",
   description:
-    "Không gian tập trung cá nhân tối giản: nhiệm vụ theo ngày, lịch tuần, ghi chú, YouTube, Pomodoro, nông trại Đại-01 và trợ lý AI.",
+    "Không gian tập trung cá nhân tối giản: nhiệm vụ theo ngày, lịch tuần, ghi chú, YouTube, Pomodoro và trợ lý AI.",
 };
 
 export default function RootLayout({

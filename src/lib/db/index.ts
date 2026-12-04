@@ -1,13 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
-import {
-  createInitialFarmAnimals,
-  createInitialFarmEggs,
-  createInitialFarmPlots,
-  createInitialSeedBag,
-  SCHEMA_SQL,
-} from "./schema";
+import { SCHEMA_SQL } from "./schema";
 
 const DEFAULT_DB_PATH = path.resolve(process.cwd(), "data", "focus-center.db");
 
@@ -49,64 +43,8 @@ async function openDatabase(): Promise<Database> {
   }
 
   db.run(SCHEMA_SQL);
-  migrateFarmColumns(db);
-  ensureInitialSeed(db);
   saveDatabaseSync(db);
   return db;
-}
-
-function migrateFarmColumns(db: Database): void {
-  const info = db.exec("PRAGMA table_info(farm_state)");
-  const cols = new Set<string>(
-    (info[0]?.values ?? []).map((row) => String(row[1]))
-  );
-  if (!cols.has("feed")) {
-    db.run("ALTER TABLE farm_state ADD COLUMN feed INTEGER NOT NULL DEFAULT 3");
-  }
-  if (!cols.has("fertilizer")) {
-    db.run("ALTER TABLE farm_state ADD COLUMN fertilizer INTEGER NOT NULL DEFAULT 2");
-  }
-  if (!cols.has("animals_json")) {
-    db.run(
-      `ALTER TABLE farm_state ADD COLUMN animals_json TEXT NOT NULL DEFAULT '${JSON.stringify(
-        createInitialFarmAnimals()
-      )}'`
-    );
-  }
-  if (!cols.has("eggs_json")) {
-    db.run("ALTER TABLE farm_state ADD COLUMN eggs_json TEXT NOT NULL DEFAULT '[]'");
-  }
-  if (!cols.has("seed_bag_json")) {
-    db.run(
-      `ALTER TABLE farm_state ADD COLUMN seed_bag_json TEXT NOT NULL DEFAULT '${JSON.stringify(
-        createInitialSeedBag()
-      )}'`
-    );
-  }
-  if (!cols.has("compost_progress")) {
-    db.run("ALTER TABLE farm_state ADD COLUMN compost_progress REAL NOT NULL DEFAULT 0");
-  }
-  if (!cols.has("last_tick_at")) {
-    db.run(
-      `ALTER TABLE farm_state ADD COLUMN last_tick_at TEXT NOT NULL DEFAULT '${new Date().toISOString()}'`
-    );
-  }
-}
-
-function ensureInitialSeed(db: Database): void {
-  const farmRows = db.exec("SELECT id FROM farm_state WHERE id = 'main'");
-  if (farmRows.length === 0 || farmRows[0].values.length === 0) {
-    const now = new Date().toISOString();
-    const plotsJson = JSON.stringify(createInitialFarmPlots());
-    const animalsJson = JSON.stringify(createInitialFarmAnimals());
-    const eggsJson = JSON.stringify(createInitialFarmEggs());
-    const seedBagJson = JSON.stringify(createInitialSeedBag());
-    db.run(
-      `INSERT INTO farm_state (id, name, level, seeds, water, feed, fertilizer, wood, food, energy, plots_json, animals_json, eggs_json, seed_bag_json, compost_progress, last_tick_at, updated_at)
-       VALUES ('main', 'Milo', 1, 14, 0, 3, 2, 2, 2, 80, ?, ?, ?, ?, 0, ?, ?)`,
-      [plotsJson, animalsJson, eggsJson, seedBagJson, now, now]
-    );
-  }
 }
 
 /**

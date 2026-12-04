@@ -204,7 +204,7 @@ export function TasksCard() {
         )}
 
         {/* Task List */}
-        <div className="flex flex-col gap-0.5 max-h-[132px] overflow-y-auto custom-scroll pr-1">
+        <div className="flex flex-col gap-1 min-h-[210px] max-h-[240px] overflow-y-auto custom-scroll pr-1">
           {tasksForSelectedDate.length === 0 ? (
             <p className="text-xs text-dark-outline py-3 text-center">
               Chưa có nhiệm vụ cho ngày {formatShortDate(selectedDate)}.

@@ -4,9 +4,7 @@ import { z } from "zod";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { queryOne, runMutation } from "@/lib/db";
-import { awardPomodoroCompletion } from "@/lib/farm";
 import { getAppConfig } from "@/lib/settings";
-import type { FarmRewardResult } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -63,14 +61,6 @@ export async function POST(request: Request) {
       [id, today, mode, duration_sec, completed ? 1 : 0, started_at, ended_at]
     );
 
-    let farmReward: FarmRewardResult | null = null;
-    let farm = null;
-    if (mode === "focus" && completed) {
-      const awarded = await awardPomodoroCompletion();
-      farmReward = awarded.reward;
-      farm = awarded.farm;
-    }
-
     const countRow = await queryOne<{ cnt: number }>(
       `SELECT COUNT(*) AS cnt FROM focus_sessions
        WHERE session_date = ? AND mode = 'focus' AND completed = 1`,
@@ -80,8 +70,6 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         session: { id, session_date: today, mode, duration_sec, completed: completed ? 1 : 0 },
-        farmReward,
-        farm,
         todayFocusCount: countRow?.cnt ?? 0,
       },
       { status: 201 }

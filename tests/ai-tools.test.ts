@@ -39,7 +39,7 @@ describe("AI Silent DB CRUD Tools", () => {
     expect(list).toHaveLength(3);
   });
 
-  it("updates task status to done with farm reward and soft-deletes task", async () => {
+  it("updates task status to done and soft-deletes task", async () => {
     const readRes = await executeAiTool("get_tasks", { date: "2026-12-03" });
     const list = (readRes.result as { tasks: Task[] }).tasks;
     const taskId = list[0].id;
@@ -48,10 +48,9 @@ describe("AI Silent DB CRUD Tools", () => {
       id: taskId,
       status: "done",
     });
-    expect(updateRes.mutated).toEqual(expect.arrayContaining(["tasks", "farm"]));
+    expect(updateRes.mutated).toContain("tasks");
     const updatedTask = (updateRes.result as { task: Task }).task;
     expect(updatedTask.status).toBe("done");
-    expect(updatedTask.reward_claimed).toBe(1);
 
     const delRes = await executeAiTool("delete_task", { id: taskId });
     expect(delRes.mutated).toContain("tasks");
@@ -60,7 +59,7 @@ describe("AI Silent DB CRUD Tools", () => {
     expect((afterDel.result as { tasks: Task[] }).tasks).toHaveLength(0);
   });
 
-  it("saves and appends daily notes, memories, and reads analytics+farm", async () => {
+  it("saves and appends daily notes, memories, and reads analytics", async () => {
     await executeAiTool("save_daily_note", {
       date: "2026-12-03",
       content: "Ý tưởng 1",
@@ -83,16 +82,14 @@ describe("AI Silent DB CRUD Tools", () => {
     const memId = (mem.result as { id: string }).id;
     expect(memId).toBeTruthy();
 
-    const stats = await executeAiTool("get_analytics_and_farm", {
+    const stats = await executeAiTool("get_analytics", {
       period: "week",
       date: "2026-12-03",
     });
     const resObj = stats.result as {
       report: { totalTasks: number };
-      farm: { seeds: number };
     };
     expect(resObj.report.totalTasks).toBeGreaterThanOrEqual(2);
-    expect(resObj.farm.seeds).toBeGreaterThanOrEqual(4);
 
     await executeAiTool("delete_memory", { id: memId });
   });

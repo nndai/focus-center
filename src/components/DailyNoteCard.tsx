@@ -99,11 +99,10 @@ export function DailyNoteCard() {
             <button
               type="button"
               onClick={() => setNoteDate(todayDate)}
-              className={`px-1.5 py-0.5 rounded font-mono text-[10px] border transition-colors ${
-                isToday
+              className={`px-1.5 py-0.5 rounded font-mono text-[10px] border transition-colors ${isToday
                   ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
                   : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
-              }`}
+                }`}
             >
               {isToday ? "HÔM NAY" : shortDate}
             </button>
@@ -119,24 +118,23 @@ export function DailyNoteCard() {
         </div>
 
         <span
-          className={`font-mono text-[11px] ${
-            saveStatus === "ĐÃ LƯU"
+          className={`font-mono text-[11px] ${saveStatus === "ĐÃ LƯU"
               ? "text-success"
               : saveStatus === "LỖI"
-              ? "text-red-400"
-              : "text-dark-tertiary"
-          }`}
+                ? "text-red-400"
+                : "text-dark-tertiary"
+            }`}
         >
           {saveStatus}
         </span>
       </header>
 
       <textarea
-        rows={4}
+        rows={8}
         value={content}
         onChange={(e) => handleChange(e.target.value)}
-        placeholder="Ghi chú nhanh cho ngày này (tự động lưu theo ngày)..."
-        className="w-full h-32 resize-none rounded-md bg-dark-surface-container border border-dark-outline-variant p-2.5 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:ring-1 focus:ring-dark-primary/40 focus:outline-none transition-colors custom-scroll"
+        placeholder="Ghi chú nhanh cho ngày hôm nay..."
+        className="w-full h-52 resize-none rounded-md bg-dark-surface-container border border-dark-outline-variant p-2.5 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:ring-1 focus:ring-dark-primary/40 focus:outline-none transition-colors custom-scroll"
       />
     </section>
   );

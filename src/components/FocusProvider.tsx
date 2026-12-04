@@ -19,18 +19,8 @@ import {
   saveGuestStore,
   type GuestStoreData,
 } from "@/lib/guest-store";
-import {
-  rollPomodoroReward,
-  rollTaskReward,
-  totalSeedsInBag,
-} from "@/lib/farm-engine";
 import type {
-  FarmAnimal,
-  FarmEgg,
-  FarmPlot,
   FocusSession,
-  ParsedFarmState,
-  SeedBag,
   Task,
   YoutubeTrack,
 } from "@/lib/types";
@@ -77,8 +67,6 @@ interface FocusContextValue {
   weekTasksByDate: Record<string, Task[]>;
   monthTasksByDate: Record<string, Task[]>;
   yesterdayUnfinished: Task[];
-  farmState: ParsedFarmState | null;
-  farmToast: string | null;
   todayFocusCount: number;
   youtubeTracks: YoutubeTrack[];
   guestSessions: FocusSession[];
@@ -96,7 +84,6 @@ interface FocusContextValue {
   triggerYoutubePlay: (cmd: Omit<YoutubePlayCommand, "nonce">) => void;
   refreshAll: () => Promise<void>;
   refreshTasks: () => Promise<void>;
-  refreshFarm: () => Promise<void>;
   refreshYoutube: () => Promise<void>;
   unlockOwner: (password: string) => Promise<{ ok: boolean; error?: string }>;
   lockToGuest: () => Promise<void>;
@@ -132,21 +119,6 @@ interface FocusContextValue {
     durationSec: number,
     startedAt: string
   ) => Promise<void>;
-  saveFarmSnapshot: (patch: {
-    level: number;
-    seeds: number;
-    feed: number;
-    fertilizer: number;
-    wood: number;
-    food: number;
-    energy: number;
-    plots: FarmPlot[];
-    animals: FarmAnimal[];
-    eggs: FarmEgg[];
-    seedBag: SeedBag;
-    compostProgress: number;
-    lastTickAt: string;
-  }) => Promise<void>;
   addYoutubeTrack: (
     url: string,
     title?: string
@@ -166,7 +138,7 @@ function groupTasksByDate(list: Task[]): Record<string, Task[]> {
 }
 
 /**
- * Central React context provider managing owner/guest state, tasks, Pomodoro, farm, YouTube, and modals.
+ * Central React context provider managing owner/guest state, tasks, Pomodoro, YouTube, and modals.
  */
 export function FocusProvider({ children }: { children: React.ReactNode }) {
   const todayDate = getTodayDateStr();
@@ -199,14 +171,12 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const [ownerYesterdayUnfinished, setOwnerYesterdayUnfinished] = useState<
     Task[]
   >([]);
-  const [ownerFarm, setOwnerFarm] = useState<ParsedFarmState | null>(null);
   const [ownerTodayFocusCount, setOwnerTodayFocusCount] = useState(0);
   const [ownerYoutubeTracks, setOwnerYoutubeTracks] = useState<YoutubeTrack[]>(
     []
   );
 
   const [guestData, setGuestData] = useState<GuestStoreData | null>(null);
-  const [farmToast, setFarmToast] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
@@ -220,13 +190,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
-
-  const showToast = useCallback((msg: string) => {
-    setFarmToast(msg);
-    setTimeout(() => {
-      setFarmToast((prev) => (prev === msg ? null : prev));
-    }, 3000);
-  }, []);
 
   const setCalendarMonth = useCallback((year: number, month: number) => {
     setCalendarMonthState({ year, month });
@@ -275,16 +238,11 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
 
       if (s.mode === "owner") {
         setPomodoroConfig(s.pomodoro);
-        const [, farmRes, pomoRes, ytRes] = await Promise.all([
+        const [, pomoRes, ytRes] = await Promise.all([
           refreshOwnerTasks(selectedDate, calendarMonth),
-          fetch("/api/farm"),
           fetch("/api/pomodoro"),
           fetch("/api/youtube"),
         ]);
-        if (farmRes.ok) {
-          const fd = await farmRes.json();
-          setOwnerFarm(fd.farm);
-        }
         if (pomoRes.ok) {
           const pd = await pomoRes.json();
           setOwnerTodayFocusCount(pd.todayFocusCount ?? 0);
@@ -343,18 +301,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     }
   }, [authMode, calendarMonth, refreshOwnerTasks, selectedDate]);
 
-  const refreshFarm = useCallback(async () => {
-    if (authMode === "owner") {
-      const res = await fetch("/api/farm");
-      if (res.ok) {
-        const d = await res.json();
-        setOwnerFarm(d.farm);
-      }
-    } else {
-      setGuestData(loadGuestStore());
-    }
-  }, [authMode]);
-
   const refreshYoutube = useCallback(async () => {
     if (authMode === "owner") {
       const res = await fetch("/api/youtube");
@@ -391,7 +337,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     setOwnerWeekTasks([]);
     setOwnerMonthTasks([]);
     setOwnerYesterdayUnfinished([]);
-    setOwnerFarm(null);
     await refreshAll();
     setNoteRefreshTick((t) => t + 1);
   }, [refreshAll]);
@@ -465,62 +410,29 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     async (task: Task) => {
       const nextStatus = task.status === "done" ? "todo" : "done";
       if (authMode === "owner") {
-        const res = await fetch(`/api/tasks/${task.id}`, {
+        await fetch(`/api/tasks/${task.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: nextStatus }),
         });
-        if (res.ok) {
-          const d = await res.json();
-          if (d.farmReward?.summaryText) {
-            showToast(d.farmReward.summaryText);
-          }
-          if (d.farm) setOwnerFarm(d.farm);
-        }
         await refreshOwnerTasks(selectedDate, calendarMonth);
       } else {
         const now = new Date().toISOString();
-        let rewardText: string | null = null;
-        updateGuest((prev) => {
-          let rewarded = false;
-          const nextTasks = prev.tasks.map((t) => {
-            if (t.id !== task.id) return t;
-            const willReward = nextStatus === "done" && t.reward_claimed === 0;
-            if (willReward) rewarded = true;
-            return {
-              ...t,
-              status: nextStatus as "todo" | "done",
-              reward_claimed: willReward ? 1 : t.reward_claimed,
-              completed_at: nextStatus === "done" ? now : null,
-            };
-          });
-          if (!rewarded) {
-            return { ...prev, tasks: nextTasks };
-          }
-          const reward = rollTaskReward(prev.farm.level);
-          rewardText = reward.summaryText;
-          const nextBag = { ...prev.farm.seedBag };
-          if (reward.seeds) {
-            nextBag[reward.seeds.crop] =
-              (nextBag[reward.seeds.crop] ?? 0) + reward.seeds.amount;
-          }
-          const nextFarm: ParsedFarmState = {
-            ...prev.farm,
-            seedBag: nextBag,
-            seeds: totalSeedsInBag(nextBag),
-            wood: prev.farm.wood + (reward.wood ?? 0),
-            fertilizer: (prev.farm.fertilizer ?? 0) + (reward.fertilizer ?? 0),
-            feed: (prev.farm.feed ?? 0) + (reward.feed ?? 0),
-            updated_at: now,
-          };
-          return { ...prev, tasks: nextTasks, farm: nextFarm };
-        });
-        if (rewardText) {
-          showToast(rewardText);
-        }
+        updateGuest((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) =>
+            t.id === task.id
+              ? {
+                  ...t,
+                  status: nextStatus as "todo" | "done",
+                  completed_at: nextStatus === "done" ? now : null,
+                }
+              : t
+          ),
+        }));
       }
     },
-    [authMode, calendarMonth, refreshOwnerTasks, selectedDate, showToast, updateGuest]
+    [authMode, calendarMonth, refreshOwnerTasks, selectedDate, updateGuest]
   );
 
   const updateTask = useCallback(
@@ -649,13 +561,8 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
         if (res.ok) {
           const d = await res.json();
           setOwnerTodayFocusCount(d.todayFocusCount ?? 0);
-          if (d.farm) setOwnerFarm(d.farm);
-          if (d.farmReward?.summaryText) {
-            showToast(d.farmReward.summaryText);
-          }
         }
       } else {
-        let rewardText: string | null = null;
         updateGuest((prev) => {
           const session: FocusSession = {
             id: `guest-fs-${Date.now()}`,
@@ -666,74 +573,14 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
             started_at: startedAt,
             ended_at: endedAt,
           };
-          if (mode !== "focus") {
-            return {
-              ...prev,
-              focusSessions: [...prev.focusSessions, session],
-            };
-          }
-          const reward = rollPomodoroReward();
-          rewardText = reward.summaryText;
-          const nextFarm: ParsedFarmState = {
-            ...prev.farm,
-            feed: (prev.farm.feed ?? 0) + (reward.feed ?? 1),
-            fertilizer: (prev.farm.fertilizer ?? 0) + (reward.fertilizer ?? 0),
-            wood: prev.farm.wood + (reward.wood ?? 0),
-            energy: Math.min(100, prev.farm.energy + (reward.energy ?? 15)),
-            updated_at: endedAt,
-          };
           return {
             ...prev,
             focusSessions: [...prev.focusSessions, session],
-            farm: nextFarm,
           };
         });
-        if (rewardText) {
-          showToast(rewardText);
-        }
       }
     },
-    [authMode, showToast, todayDate, updateGuest]
-  );
-
-  const saveFarmSnapshot = useCallback(
-    async (patch: {
-      level: number;
-      seeds: number;
-      feed: number;
-      fertilizer: number;
-      wood: number;
-      food: number;
-      energy: number;
-      plots: FarmPlot[];
-      animals: FarmAnimal[];
-      eggs: FarmEgg[];
-      seedBag: SeedBag;
-      compostProgress: number;
-      lastTickAt: string;
-    }) => {
-      if (authMode === "owner") {
-        const res = await fetch("/api/farm", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch),
-        });
-        if (res.ok) {
-          const d = await res.json();
-          setOwnerFarm(d.farm);
-        }
-      } else {
-        updateGuest((prev) => ({
-          ...prev,
-          farm: {
-            ...prev.farm,
-            ...patch,
-            updated_at: new Date().toISOString(),
-          },
-        }));
-      }
-    },
-    [authMode, updateGuest]
+    [authMode, todayDate, updateGuest]
   );
 
   const addYoutubeTrack = useCallback(
@@ -794,7 +641,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
         weekTasksByDate: groupTasksByDate(ownerWeekTasks),
         monthTasksByDate: groupTasksByDate(ownerMonthTasks),
         yesterdayUnfinished: ownerYesterdayUnfinished,
-        farmState: ownerFarm,
         todayFocusCount: ownerTodayFocusCount,
         youtubeTracks: ownerYoutubeTracks,
         guestSessions: [] as FocusSession[],
@@ -835,7 +681,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
       weekTasksByDate: groupTasksByDate(weekTasks),
       monthTasksByDate: groupTasksByDate(monthTasks),
       yesterdayUnfinished,
-      farmState: guestData?.farm ?? null,
       todayFocusCount,
       youtubeTracks: guestData?.youtubeTracks ?? [],
       guestSessions: guestData?.focusSessions ?? [],
@@ -846,7 +691,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     calendarMonth.month,
     calendarMonth.year,
     guestData,
-    ownerFarm,
     ownerMonthTasks,
     ownerSelectedTasks,
     ownerTodayFocusCount,
@@ -871,7 +715,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     calendarMonth,
     setCalendarMonth,
     ...derived,
-    farmToast,
     settingsOpen,
     setSettingsOpen,
     reviewOpen,
@@ -885,7 +728,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     triggerYoutubePlay,
     refreshAll,
     refreshTasks,
-    refreshFarm,
     refreshYoutube,
     unlockOwner,
     lockToGuest,
@@ -898,7 +740,6 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     carryAllYesterday,
     updatePomodoroDurations,
     recordFocusCompletion,
-    saveFarmSnapshot,
     addYoutubeTrack,
     deleteYoutubeTrack,
   };

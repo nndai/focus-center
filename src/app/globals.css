@@ -12,7 +12,7 @@ body {
 
 @media (min-width: 1024px) {
   .bento-zoom {
-    zoom: 0.7;
+    zoom: 0.8;
   }
 }
 
@@ -29,7 +29,12 @@ body {
 
 @layer components {
   .btn-primary {
-    @apply bg-dark-primary text-dark-on-primary font-semibold shadow-[0_2px_12px_rgba(79,139,255,0.28)] hover:bg-dark-secondary hover:shadow-[0_2px_16px_rgba(110,160,255,0.42)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70;
+    @apply bg-dark-primary text-dark-on-primary font-semibold hover:bg-dark-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70;
+    box-shadow: 0 2px 12px rgba(79, 139, 255, 0.28);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 2px 16px rgba(110, 160, 255, 0.42);
   }
 
   .btn-secondary {
@@ -90,12 +95,14 @@ button:not(:disabled):active {
 }
 
 @keyframes ai-dot-wave {
+
   0%,
   60%,
   100% {
     transform: translateY(0);
     opacity: 0.45;
   }
+
   30% {
     transform: translateY(-4px);
     opacity: 1;
@@ -106,6 +113,7 @@ button:not(:disabled):active {
   0% {
     background-position: 200% 0;
   }
+
   100% {
     background-position: -200% 0;
   }
@@ -116,14 +124,12 @@ button:not(:disabled):active {
 }
 
 .ai-shimmer-text {
-  background: linear-gradient(
-    90deg,
-    #b4bac9 0%,
-    #ffffff 35%,
-    #38bdf8 50%,
-    #ffffff 65%,
-    #b4bac9 100%
-  );
+  background: linear-gradient(90deg,
+      #b4bac9 0%,
+      #ffffff 35%,
+      #38bdf8 50%,
+      #ffffff 65%,
+      #b4bac9 100%);
   background-size: 200% auto;
   color: transparent;
   -webkit-background-clip: text;

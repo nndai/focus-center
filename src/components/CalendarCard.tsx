@@ -91,11 +91,11 @@ export function CalendarCard() {
       </header>
 
       {/* Compact Calendar Grid */}
-      <div className="grid grid-cols-7 gap-0.5 text-center font-mono text-[11px] tabular-nums relative">
+      <div className="grid grid-cols-7 gap-1 text-center font-mono text-xs tabular-nums relative flex-1 content-start">
         {WEEKDAY_HEADERS.map((h) => (
           <span
             key={h}
-            className="text-dark-outline text-[10px] font-medium py-1 mb-0.5 border-b border-dark-outline-variant/60"
+            className="text-dark-outline text-[11px] font-medium py-1.5 mb-0.5 border-b border-dark-outline-variant/60"
           >
             {h}
           </span>
@@ -123,7 +123,7 @@ export function CalendarCard() {
               onMouseLeave={() => {
                 if (hoveredWeekDate === cell.dateStr) setHoveredWeekDate(null);
               }}
-              className={`relative h-6 rounded transition-colors flex items-center justify-center leading-none ${
+              className={`relative h-9 rounded-md transition-colors flex items-center justify-center leading-none ${
                 isToday
                   ? "bg-dark-primary text-dark-on-primary font-semibold shadow-[0_0_10px_rgba(79,139,255,0.45)]"
                   : isSelected
@@ -138,7 +138,7 @@ export function CalendarCard() {
               <span>{cell.day}</span>
               {hasTasks && (
                 <span
-                  className={`absolute top-0.5 right-0.5 w-1 h-1 rounded-full ${
+                  className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${
                     isToday
                       ? "bg-dark-on-primary"
                       : allDone

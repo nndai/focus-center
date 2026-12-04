@@ -27,7 +27,7 @@ const TOOL_STATUS_LABELS: Record<string, string> = {
   save_daily_note: "Đang lưu ghi chú",
   save_memory: "Đang lưu ghi nhớ",
   delete_memory: "Đang xóa ghi nhớ",
-  get_analytics_and_farm: "Đang xem thống kê & nông trại",
+  get_analytics: "Đang xem thống kê",
   get_youtube_tracks: "Đang đọc danh sách nhạc",
   search_youtube_music: "Đang tìm nhạc YouTube",
   add_youtube_track: "Đang thêm nhạc YouTube",

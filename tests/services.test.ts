@@ -4,14 +4,9 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { computeAnalytics } from "@/lib/analytics";
 import { runMutation } from "@/lib/db";
-import {
-  awardPomodoroCompletion,
-  awardTaskCompletion,
-  getFarmState,
-} from "@/lib/farm";
 import { getSetting, setSetting } from "@/lib/settings";
 
-describe("Farm, Analytics & Settings services", () => {
+describe("Analytics & Settings services", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fc-services-test-"));
   const testDbPath = path.join(tmpDir, "services.db");
 
@@ -29,19 +24,6 @@ describe("Farm, Analytics & Settings services", () => {
     await setSetting("owner_name", "Đại Dev");
     const name = await getSetting("owner_name", "Fallback");
     expect(name).toBe("Đại Dev");
-  });
-
-  it("awards weighted random task and pomodoro rewards", async () => {
-    const initial = await getFarmState();
-    const { farm: afterTask, reward: taskReward } = await awardTaskCompletion("wheat");
-    expect(afterTask.seeds).toBe(initial.seeds + (taskReward.seeds?.amount ?? 0));
-    expect(afterTask.wood).toBe(initial.wood + (taskReward.wood ?? 0));
-
-    const { farm: afterPomo, reward: pomoReward } = await awardPomodoroCompletion();
-    expect(afterPomo.feed).toBe(afterTask.feed + (pomoReward.feed ?? 0));
-    expect(afterPomo.energy).toBe(
-      Math.min(100, afterTask.energy + (pomoReward.energy ?? 15))
-    );
   });
 
   it("computes accurate weekly and monthly analytics", async () => {

@@ -32,7 +32,7 @@ function playGentleChime() {
 }
 
 /**
- * Focus/break Pomodoro timer card with live countdown, session recording, and farm reward triggers.
+ * Focus/break Pomodoro timer card with live countdown and session recording.
  */
 export function PomodoroCard() {
   const {
@@ -93,7 +93,7 @@ export function PomodoroCard() {
             {
               body:
                 mode === "focus"
-                  ? "Đã thưởng Cám, Phân bón & +15 NL cho nông trại Milo."
+                  ? "Tuyệt vời! Nghỉ ngơi vài phút trước phiên tiếp theo nhé."
                   : "Bấm Bắt đầu cho phiên tiếp theo.",
             }
           );
@@ -250,7 +250,7 @@ export function PomodoroCard() {
 
       <div className="flex items-center justify-between gap-3 py-0.5">
         <div className="flex items-baseline gap-2">
-          <span className="font-display text-3xl sm:text-4xl font-bold text-dark-on-surface tabular-nums">
+          <span className="font-display text-4xl sm:text-5xl leading-none tracking-tight font-bold text-dark-on-surface tabular-nums">
             {mm}:{ss}
           </span>
           <span
@@ -311,7 +311,7 @@ export function PomodoroCard() {
             Đã xong <strong className="text-dark-on-surface font-medium">{todayFocusCount}</strong> phiên hôm nay
           </span>
           <span className="font-mono text-[11px] text-dark-outline">
-            +Cám • +Phân • +15 NL
+            {pomodoroConfig.focusMinutes}m tập trung • {pomodoroConfig.breakMinutes}m nghỉ
           </span>
         </div>
       </div>

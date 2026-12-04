@@ -428,7 +428,6 @@ export function AiChatCard() {
     pendingAiPrompt,
     clearPendingAiPrompt,
     refreshTasks,
-    refreshFarm,
     refreshYoutube,
     triggerYoutubePlay,
     bumpNoteRefresh,
@@ -597,7 +596,6 @@ export function AiChatCard() {
                 }
                 const mutated = evt.mutated ?? [];
                 if (mutated.includes("tasks")) await refreshTasks();
-                if (mutated.includes("farm")) await refreshFarm();
                 if (mutated.includes("youtube")) await refreshYoutube();
                 if (mutated.includes("notes")) bumpNoteRefresh();
                 if (evt.clientAction?.type === "play_youtube") {
@@ -642,7 +640,6 @@ export function AiChatCard() {
       bumpNoteRefresh,
       contextEpoch,
       messages,
-      refreshFarm,
       refreshTasks,
       refreshYoutube,
       streaming,
@@ -715,17 +712,9 @@ export function AiChatCard() {
                 TRỢ LÝ AI
               </h2>
               <span
-                className={`inline-flex items-center gap-1 font-mono text-[9px] px-1.5 py-0.5 rounded-full border ${streaming
-                    ? "bg-sky-500/15 border-sky-400/40 text-sky-300"
-                    : "bg-success/10 border-success/30 text-success"
+                className={`w-1.5 h-1.5 rounded-full bg-success shrink-0 ${streaming ? "animate-pulse" : ""
                   }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${streaming ? "bg-sky-400 animate-ping" : "bg-success"
-                    }`}
-                />
-                <span>{streaming ? "ĐANG XỬ LÝ" : "SẴN SÀNG"}</span>
-              </span>
+              />
             </div>
             <p className="font-mono text-[10px] text-dark-outline truncate">
               {authMode === "owner"

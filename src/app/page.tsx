@@ -3,7 +3,6 @@ import { CalendarCard } from "@/components/CalendarCard";
 import { DailyNoteCard } from "@/components/DailyNoteCard";
 import { DotMatrixBackground } from "@/components/DotMatrixBackground";
 import { FocusProvider } from "@/components/FocusProvider";
-import { MiniFarmCard } from "@/components/MiniFarmCard";
 import { PomodoroCard } from "@/components/PomodoroCard";
 import { ReviewModal } from "@/components/ReviewModal";
 import { SettingsModal } from "@/components/SettingsModal";
@@ -17,14 +16,13 @@ export default function HomePage() {
       <DotMatrixBackground />
       <main className="relative z-10 h-dvh w-full p-4 flex items-center justify-center overflow-y-auto overflow-x-hidden">
         <div className="bento-zoom w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-          {/* LEFT COLUMN (7 cols): Telemetry, Tasks, Calendar, YouTube, Daily Note, Farm Đại-01 */}
+          {/* LEFT COLUMN (7 cols): Telemetry, Tasks, Calendar, YouTube, Daily Note */}
           <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3 content-stretch">
             <TelemetryHero />
             <TasksCard />
             <CalendarCard />
             <YoutubePlayerCard />
             <DailyNoteCard />
-            <MiniFarmCard />
           </div>
 
           {/* RIGHT COLUMN (5 cols): Pomodoro + AI Assistant */}

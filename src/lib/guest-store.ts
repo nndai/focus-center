@@ -1,15 +1,8 @@
 import { addDays, getTodayDateStr, getWeekRange } from "@/lib/date";
-import {
-  createInitialFarmAnimals,
-  createInitialFarmEggs,
-  createInitialFarmPlots,
-  createInitialSeedBag,
-} from "@/lib/db/schema";
 import type {
   ChatMessage,
   DailyNote,
   FocusSession,
-  ParsedFarmState,
   Task,
   YoutubeTrack,
 } from "@/lib/types";
@@ -18,7 +11,6 @@ export interface GuestStoreData {
   tasks: Task[];
   notes: Record<string, DailyNote>;
   youtubeTracks: YoutubeTrack[];
-  farm: ParsedFarmState;
   focusSessions: FocusSession[];
   pomodoro: { focusMinutes: number; breakMinutes: number };
   chatMessages: ChatMessage[];
@@ -27,7 +19,7 @@ export interface GuestStoreData {
 const STORAGE_KEY = "focus_center_guest_v1";
 
 /**
- * Seeds default demo tasks, notes, farm state, and YouTube tracks for guest mode.
+ * Seeds default demo tasks, notes, and YouTube tracks for guest mode.
  */
 export function createInitialGuestData(): GuestStoreData {
   const today = getTodayDateStr();
@@ -166,27 +158,6 @@ export function createInitialGuestData(): GuestStoreData {
     },
   ];
 
-  const seedBag = createInitialSeedBag();
-  const farm: ParsedFarmState = {
-    id: "main",
-    name: "Milo",
-    level: 1,
-    seeds: 14,
-    water: 0,
-    feed: 3,
-    fertilizer: 2,
-    wood: 2,
-    food: 2,
-    energy: 82,
-    plots: createInitialFarmPlots(),
-    animals: createInitialFarmAnimals(),
-    eggs: createInitialFarmEggs(),
-    seedBag,
-    compost_progress: 0,
-    last_tick_at: now,
-    updated_at: now,
-  };
-
   const focusSessions: FocusSession[] = [
     {
       id: "guest-fs1",
@@ -214,7 +185,6 @@ export function createInitialGuestData(): GuestStoreData {
     tasks: dedupedTasks,
     notes,
     youtubeTracks,
-    farm,
     focusSessions,
     pomodoro: { focusMinutes: 25, breakMinutes: 5 },
     chatMessages,
@@ -222,7 +192,7 @@ export function createInitialGuestData(): GuestStoreData {
 }
 
 /**
- * Loads guest workspace data from localStorage, migrating older schemas if needed.
+ * Loads guest workspace data from localStorage, resetting invalid schemas if needed.
  */
 export function loadGuestStore(): GuestStoreData {
   if (typeof window === "undefined") {
@@ -236,28 +206,10 @@ export function loadGuestStore(): GuestStoreData {
       return init;
     }
     const parsed = JSON.parse(raw) as GuestStoreData;
-    if (!parsed || !Array.isArray(parsed.tasks) || !parsed.farm) {
+    if (!parsed || !Array.isArray(parsed.tasks)) {
       const init = createInitialGuestData();
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
       return init;
-    }
-    if (
-      !Array.isArray(parsed.farm.animals) ||
-      parsed.farm.feed === undefined ||
-      !parsed.farm.seedBag ||
-      parsed.farm.fertilizer === undefined
-    ) {
-      parsed.farm.name = "Milo";
-      parsed.farm.feed = parsed.farm.feed ?? 3;
-      parsed.farm.fertilizer = parsed.farm.fertilizer ?? 2;
-      parsed.farm.seedBag = parsed.farm.seedBag ?? createInitialSeedBag();
-      parsed.farm.compost_progress = parsed.farm.compost_progress ?? 0;
-      parsed.farm.last_tick_at =
-        parsed.farm.last_tick_at ?? new Date().toISOString();
-      parsed.farm.animals = createInitialFarmAnimals();
-      parsed.farm.eggs = createInitialFarmEggs();
-      parsed.farm.plots = createInitialFarmPlots();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
     }
     return parsed;
   } catch {

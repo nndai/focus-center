@@ -3,7 +3,6 @@ import type { ChatCompletionTool } from "openai/resources/chat/completions";
 import { computeAnalytics } from "@/lib/analytics";
 import { getTodayDateStr } from "@/lib/date";
 import { queryAll, queryOne, runMutation } from "@/lib/db";
-import { awardTaskCompletion, getFarmState } from "@/lib/farm";
 import type { DailyNote, MemoryItem, Task, YoutubeTrack } from "@/lib/types";
 import { parseYoutubeUrl, searchYoutubeVideos } from "@/lib/youtube";
 
@@ -195,9 +194,9 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
   {
     type: "function",
     function: {
-      name: "get_analytics_and_farm",
+      name: "get_analytics",
       description:
-        "Lấy báo cáo thống kê hiệu quả công việc (tuần/tháng), số phiên Pomodoro và trạng thái nông trại Milo.",
+        "Lấy báo cáo thống kê hiệu quả công việc (tuần/tháng) và số phiên Pomodoro.",
       parameters: {
         type: "object",
         properties: {
@@ -453,31 +452,24 @@ export async function executeAiTool(
           ? rawArgs.status
           : existing.status;
 
-      let rewardClaimed = existing.reward_claimed;
       let completedAt = existing.completed_at;
       const mutated = ["tasks"];
 
       if (nextStatus === "done" && existing.status !== "done") {
         completedAt = now;
-        if (existing.reward_claimed === 0) {
-          rewardClaimed = 1;
-          await awardTaskCompletion();
-          mutated.push("farm");
-        }
       } else if (nextStatus === "todo") {
         completedAt = null;
       }
 
       await runMutation(
         `UPDATE tasks
-         SET title = ?, task_date = ?, scheduled_time = ?, status = ?, reward_claimed = ?, completed_at = ?
+         SET title = ?, task_date = ?, scheduled_time = ?, status = ?, completed_at = ?
          WHERE id = ?`,
         [
           nextTitle,
           nextDate,
           nextTime,
           nextStatus,
-          rewardClaimed,
           completedAt,
           id,
         ]
@@ -592,14 +584,11 @@ export async function executeAiTool(
       return { result: { ok: true, id }, mutated: ["memories"] };
     }
 
-    case "get_analytics_and_farm": {
+    case "get_analytics": {
       const period = rawArgs.period === "month" ? "month" : "week";
       const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
-      const [report, farm] = await Promise.all([
-        computeAnalytics(period, date),
-        getFarmState(),
-      ]);
-      return { result: { report, farm }, mutated: [] };
+      const report = await computeAnalytics(period, date);
+      return { result: { report }, mutated: [] };
     }
 
     case "get_youtube_tracks": {
