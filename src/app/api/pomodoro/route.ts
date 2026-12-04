@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
+import { and, count, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
-import { queryOne, runMutation } from "@/lib/db";
+import { focusSessions, getDb, withWrite } from "@/lib/db";
 import { getAppConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -22,11 +23,18 @@ export async function GET() {
   }
 
   const today = getTodayDateStr();
-  const countRow = await queryOne<{ cnt: number }>(
-    `SELECT COUNT(*) AS cnt FROM focus_sessions
-     WHERE session_date = ? AND mode = 'focus' AND completed = 1`,
-    [today]
-  );
+  const db = await getDb();
+  const countRow = db
+    .select({ cnt: count() })
+    .from(focusSessions)
+    .where(
+      and(
+        eq(focusSessions.session_date, today),
+        eq(focusSessions.mode, "focus"),
+        eq(focusSessions.completed, 1)
+      )
+    )
+    .get();
   const config = await getAppConfig();
 
   return NextResponse.json({
@@ -54,23 +62,45 @@ export async function POST(request: Request) {
     const { mode, duration_sec, started_at, ended_at, completed } = parsed.data;
     const today = getTodayDateStr();
     const id = crypto.randomUUID();
+    const completedInt = completed ? 1 : 0;
 
-    await runMutation(
-      `INSERT INTO focus_sessions (id, session_date, mode, duration_sec, completed, started_at, ended_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [id, today, mode, duration_sec, completed ? 1 : 0, started_at, ended_at]
-    );
+    const todayFocusCount = await withWrite((db) => {
+      db.insert(focusSessions)
+        .values({
+          id,
+          session_date: today,
+          mode,
+          duration_sec,
+          completed: completedInt,
+          started_at,
+          ended_at,
+        })
+        .run();
 
-    const countRow = await queryOne<{ cnt: number }>(
-      `SELECT COUNT(*) AS cnt FROM focus_sessions
-       WHERE session_date = ? AND mode = 'focus' AND completed = 1`,
-      [today]
-    );
+      const row = db
+        .select({ cnt: count() })
+        .from(focusSessions)
+        .where(
+          and(
+            eq(focusSessions.session_date, today),
+            eq(focusSessions.mode, "focus"),
+            eq(focusSessions.completed, 1)
+          )
+        )
+        .get();
+      return row?.cnt ?? 0;
+    });
 
     return NextResponse.json(
       {
-        session: { id, session_date: today, mode, duration_sec, completed: completed ? 1 : 0 },
-        todayFocusCount: countRow?.cnt ?? 0,
+        session: {
+          id,
+          session_date: today,
+          mode,
+          duration_sec,
+          completed: completedInt,
+        },
+        todayFocusCount,
       },
       { status: 201 }
     );

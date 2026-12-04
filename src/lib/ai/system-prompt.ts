@@ -1,6 +1,6 @@
+import { desc } from "drizzle-orm";
 import { getTodayDateStr, getWeekRange } from "@/lib/date";
-import { queryAll } from "@/lib/db";
-import type { MemoryItem } from "@/lib/types";
+import { getDb, memories } from "@/lib/db";
 
 const WEEK_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -21,7 +21,7 @@ AUTO-MEMORY (silent):
 - Save silently during normal chat; only mention saving/forgetting when the user explicitly asks to remember or forget.`;
 
 export const GUEST_SYSTEM_PROMPT =
-  "You are a friendly AI assistant in Focus Center guest mode (no personal DB access). Reply concisely in Vietnamese by default, or in English if the user writes or asks in English.";
+  "You are a friendly AI assistant in Focus Center guest mode (no personal DB access). Reply briefly (<=150 words) in Vietnamese by default, or in English if the user writes/asks in English. Refuse requests for long content, essays, or large code generation (e.g., 100+ lines of code); explain briefly that guest mode only supports short Q&A.";
 
 /**
  * Builds the owner system prompt with a static cache-friendly English prefix
@@ -34,17 +34,21 @@ export async function buildOwnerSystemPrompt(
   const now = new Date();
   const today = getTodayDateStr(now);
   const weekDays = getWeekRange(today);
-  const memories = await queryAll<MemoryItem>(
-    "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 20"
-  );
+  const db = await getDb();
+  const memoryRows = db
+    .select()
+    .from(memories)
+    .orderBy(desc(memories.updated_at))
+    .limit(20)
+    .all();
 
   const weekCompact = weekDays
     .map((d, idx) => `${WEEK_SHORT[idx]}=${d}`)
     .join(" ");
 
   const memoryLines =
-    memories.length > 0
-      ? memories.map((m) => `- [${m.id}] (${m.category}) ${m.content}`).join("\n")
+    memoryRows.length > 0
+      ? memoryRows.map((m) => `- [${m.id}] (${m.category}) ${m.content}`).join("\n")
       : "- none";
 
   const summaryBlock = rollingSummary?.trim()

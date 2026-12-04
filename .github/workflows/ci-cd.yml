@@ -44,8 +44,10 @@ jobs:
         run: |
           mkdir -p dist-bundle/standalone/.next/static
           mkdir -p dist-bundle/standalone/node_modules/sql.js/dist
+          mkdir -p dist-bundle/standalone/drizzle
           cp -r .next/standalone/* dist-bundle/standalone/
           cp -r .next/static/* dist-bundle/standalone/.next/static/
+          cp -r drizzle/* dist-bundle/standalone/drizzle/
           cp node_modules/sql.js/dist/sql-wasm.wasm dist-bundle/standalone/node_modules/sql.js/dist/
           cp ecosystem.config.cjs dist-bundle/
           tar -czf focus-center-standalone.tar.gz -C dist-bundle .

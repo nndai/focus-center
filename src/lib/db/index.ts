@@ -1,7 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
-import initSqlJs, { type Database, type SqlValue } from "sql.js";
-import { SCHEMA_SQL } from "./schema";
+import { drizzle, type SQLJsDatabase } from "drizzle-orm/sql-js";
+import { migrate } from "drizzle-orm/sql-js/migrator";
+import initSqlJs, { type Database } from "sql.js";
+import * as schema from "./schema";
+
+export * from "./schema";
+
+export type AppDb = SQLJsDatabase<typeof schema>;
+
+interface DbSingleton {
+  sqlite: Database;
+  db: AppDb;
+  dbFilePath: string;
+}
 
 const DEFAULT_DB_PATH = path.resolve(process.cwd(), "data", "focus-center.db");
 
@@ -13,12 +25,47 @@ function getDbFilePath(): string {
     : path.resolve(process.cwd(), configured);
 }
 
-declare global {
-  // eslint-disable-next-line no-var
-  var __focusCenterDbPromise: Promise<Database> | undefined;
+function getMigrationsFolder(): string {
+  return path.resolve(process.cwd(), "drizzle");
 }
 
-async function openDatabase(): Promise<Database> {
+declare global {
+  // eslint-disable-next-line no-var
+  var __focusCenterDbPromise: Promise<DbSingleton> | undefined;
+}
+
+function saveDatabaseSync(sqlite: Database, dbFilePath: string): void {
+  fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
+  const data = sqlite.export();
+  const tmpPath = `${dbFilePath}.tmp`;
+  fs.writeFileSync(tmpPath, Buffer.from(data));
+  fs.renameSync(tmpPath, dbFilePath);
+}
+
+function backupInvalidDb(dbFilePath: string, reason: string): void {
+  if (!fs.existsSync(dbFilePath)) return;
+  const backupPath = `${dbFilePath}.error-${Date.now()}.bak`;
+  try {
+    fs.copyFileSync(dbFilePath, backupPath);
+    console.error(
+      `[db] Invalid or non-Drizzle database detected (${reason}). Backed up to ${backupPath} and creating a fresh database.`
+    );
+  } catch (err) {
+    console.error("[db] Failed to backup invalid database:", err);
+  }
+}
+
+function hasTablesWithoutDrizzleMigrations(sqlite: Database): boolean {
+  const res = sqlite.exec(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+  );
+  const tableNames = new Set(
+    (res[0]?.values ?? []).map((row) => String(row[0]))
+  );
+  return tableNames.size > 0 && !tableNames.has("__drizzle_migrations");
+}
+
+async function openDatabase(): Promise<DbSingleton> {
   const wasmPath = path.resolve(
     process.cwd(),
     "node_modules",
@@ -32,37 +79,44 @@ async function openDatabase(): Promise<Database> {
   });
 
   const dbFilePath = getDbFilePath();
+  const migrationsFolder = getMigrationsFolder();
   fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
 
-  let db: Database;
+  let sqlite: Database | null = null;
+  let db: AppDb | null = null;
+
   if (fs.existsSync(dbFilePath)) {
-    const fileBuffer = fs.readFileSync(dbFilePath);
-    db = new SQL.Database(new Uint8Array(fileBuffer));
-  } else {
-    db = new SQL.Database();
+    try {
+      const fileBuffer = fs.readFileSync(dbFilePath);
+      const candidate = new SQL.Database(new Uint8Array(fileBuffer));
+      if (hasTablesWithoutDrizzleMigrations(candidate)) {
+        candidate.close();
+        backupInvalidDb(dbFilePath, "missing __drizzle_migrations table");
+      } else {
+        const candidateDb = drizzle(candidate, { schema });
+        migrate(candidateDb, { migrationsFolder });
+        sqlite = candidate;
+        db = candidateDb;
+      }
+    } catch (err) {
+      backupInvalidDb(
+        dbFilePath,
+        err instanceof Error ? err.message : "corrupt or migration failure"
+      );
+    }
   }
 
-  db.run(SCHEMA_SQL);
-  saveDatabaseSync(db);
-  return db;
+  if (!sqlite || !db) {
+    sqlite = new SQL.Database();
+    db = drizzle(sqlite, { schema });
+    migrate(db, { migrationsFolder });
+  }
+
+  saveDatabaseSync(sqlite, dbFilePath);
+  return { sqlite, db, dbFilePath };
 }
 
-/**
- * Persists the in-memory sql.js database buffer atomically to disk.
- */
-export function saveDatabaseSync(db: Database): void {
-  const dbFilePath = getDbFilePath();
-  fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
-  const data = db.export();
-  const tmpPath = `${dbFilePath}.tmp`;
-  fs.writeFileSync(tmpPath, Buffer.from(data));
-  fs.renameSync(tmpPath, dbFilePath);
-}
-
-/**
- * Returns the singleton sql.js database instance, initializing schema and migrations on first access.
- */
-export async function getDb(): Promise<Database> {
+async function getSingleton(): Promise<DbSingleton> {
   if (!globalThis.__focusCenterDbPromise) {
     globalThis.__focusCenterDbPromise = openDatabase();
   }
@@ -70,45 +124,29 @@ export async function getDb(): Promise<Database> {
 }
 
 /**
- * Executes a parameterized SELECT query and returns all matching rows.
+ * Returns the singleton Drizzle ORM database instance, running any pending migrations on first access.
  */
-export async function queryAll<T extends object>(
-  sql: string,
-  params: SqlValue[] = []
-): Promise<T[]> {
-  const db = await getDb();
-  const stmt = db.prepare(sql);
-  try {
-    stmt.bind(params);
-    const rows: T[] = [];
-    while (stmt.step()) {
-      rows.push(stmt.getAsObject() as unknown as T);
-    }
-    return rows;
-  } finally {
-    stmt.free();
-  }
+export async function getDb(): Promise<AppDb> {
+  const { db } = await getSingleton();
+  return db;
 }
 
 /**
- * Executes a parameterized SELECT query and returns the first matching row or null.
+ * Flushes the in-memory sql.js database buffer atomically to disk.
  */
-export async function queryOne<T extends object>(
-  sql: string,
-  params: SqlValue[] = []
-): Promise<T | null> {
-  const rows = await queryAll<T>(sql, params);
-  return rows.length > 0 ? rows[0] : null;
+export async function persistDb(): Promise<void> {
+  const { sqlite, dbFilePath } = await getSingleton();
+  saveDatabaseSync(sqlite, dbFilePath);
 }
 
 /**
- * Executes a write statement (INSERT/UPDATE/DELETE) and flushes the database to disk.
+ * Executes a write operation against the Drizzle database and persists the result atomically to disk.
  */
-export async function runMutation(
-  sql: string,
-  params: SqlValue[] = []
-): Promise<void> {
-  const db = await getDb();
-  db.run(sql, params);
-  saveDatabaseSync(db);
+export async function withWrite<T>(
+  fn: (db: AppDb) => Promise<T> | T
+): Promise<T> {
+  const { sqlite, db, dbFilePath } = await getSingleton();
+  const result = await fn(db);
+  saveDatabaseSync(sqlite, dbFilePath);
+  return result;
 }

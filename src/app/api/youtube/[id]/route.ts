@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { isOwnerSession } from "@/lib/auth";
-import { runMutation } from "@/lib/db";
+import { withWrite, youtubeTracks } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  await runMutation("DELETE FROM youtube_tracks WHERE id = ?", [id]);
+  await withWrite((db) => {
+    db.delete(youtubeTracks).where(eq(youtubeTracks.id, id)).run();
+  });
   return NextResponse.json({ ok: true });
 }

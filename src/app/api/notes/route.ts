@@ -1,10 +1,10 @@
 import crypto from "node:crypto";
+import { desc, eq, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
-import { queryAll, queryOne, runMutation } from "@/lib/db";
-import type { DailyNote } from "@/lib/types";
+import { dailyNotes, getDb, withWrite } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -20,15 +20,21 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date") || getTodayDateStr();
+  const db = await getDb();
 
-  const note = await queryOne<DailyNote>(
-    "SELECT * FROM daily_notes WHERE note_date = ?",
-    [date]
-  );
+  const note = db
+    .select()
+    .from(dailyNotes)
+    .where(eq(dailyNotes.note_date, date))
+    .get();
 
-  const recentRows = await queryAll<{ note_date: string }>(
-    "SELECT note_date FROM daily_notes WHERE content != '' ORDER BY note_date DESC LIMIT 14"
-  );
+  const recentRows = db
+    .select({ note_date: dailyNotes.note_date })
+    .from(dailyNotes)
+    .where(ne(dailyNotes.content, ""))
+    .orderBy(desc(dailyNotes.note_date))
+    .limit(14)
+    .all();
 
   return NextResponse.json({
     note: note ?? { id: "", note_date: date, content: "", updated_at: "" },
@@ -55,17 +61,20 @@ export async function PUT(request: Request) {
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
 
-    await runMutation(
-      `INSERT INTO daily_notes (id, note_date, content, updated_at)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(note_date) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at`,
-      [id, note_date, content, now]
-    );
-
-    const updated = await queryOne<DailyNote>(
-      "SELECT * FROM daily_notes WHERE note_date = ?",
-      [note_date]
-    );
+    const updated = await withWrite((db) => {
+      db.insert(dailyNotes)
+        .values({ id, note_date, content, updated_at: now })
+        .onConflictDoUpdate({
+          target: dailyNotes.note_date,
+          set: { content, updated_at: now },
+        })
+        .run();
+      return db
+        .select()
+        .from(dailyNotes)
+        .where(eq(dailyNotes.note_date, note_date))
+        .get();
+    });
 
     return NextResponse.json({ note: updated });
   } catch {

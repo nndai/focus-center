@@ -1,9 +1,11 @@
+import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { queryOne } from "@/lib/db";
+import { getDb } from "@/lib/db";
 
 export async function GET() {
   try {
-    const check = await queryOne<{ ok: number }>("SELECT 1 AS ok");
+    const db = await getDb();
+    const check = db.get<{ ok: number }>(sql`SELECT 1 AS ok`);
     return NextResponse.json({
       status: "ok",
       db: check?.ok === 1 ? "connected" : "empty",

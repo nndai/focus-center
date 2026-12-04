@@ -1,10 +1,10 @@
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { getMonthRange, getTodayDateStr, getWeekRange } from "@/lib/date";
-import { queryAll } from "@/lib/db";
+import { focusSessions, getDb, tasks } from "@/lib/db";
 import {
   buildAnalyticsFromRecords,
   type AnalyticsReport,
 } from "@/lib/analytics-shared";
-import type { FocusSession, Task } from "@/lib/types";
 
 export type { AnalyticsReport, DailyBreakdownItem } from "@/lib/analytics-shared";
 export { buildAnalyticsFromRecords };
@@ -31,19 +31,32 @@ export async function computeAnalytics(
     to = range.to;
   }
 
-  const tasks = await queryAll<Task>(
-    `SELECT * FROM tasks
-     WHERE is_deleted = 0 AND task_date >= ? AND task_date <= ?
-     ORDER BY task_date ASC, sort_order ASC`,
-    [from, to]
-  );
+  const db = await getDb();
 
-  const sessions = await queryAll<FocusSession>(
-    `SELECT * FROM focus_sessions
-     WHERE session_date >= ? AND session_date <= ?
-     ORDER BY started_at ASC`,
-    [from, to]
-  );
+  const taskRows = db
+    .select()
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.is_deleted, 0),
+        gte(tasks.task_date, from),
+        lte(tasks.task_date, to)
+      )
+    )
+    .orderBy(asc(tasks.task_date), asc(tasks.sort_order))
+    .all();
 
-  return buildAnalyticsFromRecords(period, from, to, tasks, sessions);
+  const sessionRows = db
+    .select()
+    .from(focusSessions)
+    .where(
+      and(
+        gte(focusSessions.session_date, from),
+        lte(focusSessions.session_date, to)
+      )
+    )
+    .orderBy(asc(focusSessions.started_at))
+    .all();
+
+  return buildAnalyticsFromRecords(period, from, to, taskRows, sessionRows);
 }

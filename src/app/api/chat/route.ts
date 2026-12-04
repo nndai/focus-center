@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { and, count, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
@@ -15,9 +16,9 @@ import {
 } from "@/lib/ai/tools";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
-import { queryAll, queryOne, runMutation } from "@/lib/db";
+import { chatMessages, getDb, memories, tasks, withWrite } from "@/lib/db";
 import { getAppConfig, getSetting, setSetting } from "@/lib/settings";
-import type { ChatMessage, MemoryItem } from "@/lib/types";
+import type { ChatMessage } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -68,9 +69,13 @@ async function compactHistoryWithSummary(
   }
 
   try {
-    const existingMemories = await queryAll<MemoryItem>(
-      "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 20"
-    );
+    const db = await getDb();
+    const existingMemories = db
+      .select()
+      .from(memories)
+      .orderBy(desc(memories.updated_at))
+      .limit(20)
+      .all();
     const memText =
       existingMemories.length > 0
         ? existingMemories
@@ -224,28 +229,32 @@ export async function GET(request: Request) {
   const aiConfigured = Boolean(config.ai.apiKey);
 
   const today = getTodayDateStr();
-  const messages = await queryAll<ChatMessage>(
-    `SELECT * FROM (
-       SELECT * FROM chat_messages ORDER BY created_at DESC LIMIT 100
-     ) ORDER BY created_at ASC`
-  );
-  const memRow = await queryOne<{ cnt: number }>(
-    "SELECT COUNT(*) AS cnt FROM memories"
-  );
-  const taskStats = await queryOne<{ total: number; done: number }>(
-    `SELECT COUNT(*) AS total,
-            SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done
-     FROM tasks WHERE is_deleted = 0 AND task_date = ?`,
-    [today]
-  );
+  const db = await getDb();
+  const messages = db
+    .select()
+    .from(chatMessages)
+    .orderBy(desc(chatMessages.created_at))
+    .limit(100)
+    .all()
+    .reverse();
+
+  const memRow = db.select({ cnt: count() }).from(memories).get();
+  const todayTasks = db
+    .select({ status: tasks.status })
+    .from(tasks)
+    .where(and(eq(tasks.is_deleted, 0), eq(tasks.task_date, today)))
+    .all();
+
+  const todayTotal = todayTasks.length;
+  const todayDone = todayTasks.filter((t) => t.status === "done").length;
 
   return NextResponse.json({
     mode: "owner",
     messages,
     contextEpoch: config.chatContextEpoch,
     memoryCount: memRow?.cnt ?? 0,
-    todayDone: taskStats?.done ?? 0,
-    todayTotal: taskStats?.total ?? 0,
+    todayDone,
+    todayTotal,
     aiConfigured,
   });
 }
@@ -346,11 +355,25 @@ export async function POST(request: Request) {
                 { role: "user", content: parsedBody.message },
               ],
             });
+            const maxGuestChars = config.limits.guestMaxOutputTokens * 4;
             for await (const chunk of completion) {
               const delta = chunk.choices[0]?.delta?.content ?? "";
               if (delta) {
-                reply += delta;
-                controller.enqueue(sseEncode({ type: "delta", content: delta }));
+                const remainingChars = maxGuestChars - reply.length;
+                if (remainingChars <= 0) {
+                  completion.controller.abort();
+                  break;
+                }
+                const slice =
+                  delta.length > remainingChars
+                    ? delta.slice(0, remainingChars)
+                    : delta;
+                reply += slice;
+                controller.enqueue(sseEncode({ type: "delta", content: slice }));
+                if (reply.length >= maxGuestChars) {
+                  completion.controller.abort();
+                  break;
+                }
               }
             }
           } catch {
@@ -392,11 +415,17 @@ export async function POST(request: Request) {
   const userMsgId = crypto.randomUUID();
   const userCreatedAt = new Date().toISOString();
 
-  await runMutation(
-    `INSERT INTO chat_messages (id, role, content, context_epoch, created_at)
-     VALUES (?, 'user', ?, ?, ?)`,
-    [userMsgId, parsedBody.message, epoch, userCreatedAt]
-  );
+  await withWrite((db) => {
+    db.insert(chatMessages)
+      .values({
+        id: userMsgId,
+        role: "user",
+        content: parsedBody.message,
+        context_epoch: epoch,
+        created_at: userCreatedAt,
+      })
+      .run();
+  });
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -416,14 +445,15 @@ export async function POST(request: Request) {
             timeout: config.limits.aiTimeoutMs,
           });
 
-          const epochRows = await queryAll<ChatMessage>(
-            `SELECT * FROM (
-               SELECT * FROM chat_messages
-               WHERE context_epoch = ?
-               ORDER BY created_at DESC LIMIT 60
-             ) ORDER BY created_at ASC`,
-            [epoch]
-          );
+          const db = await getDb();
+          const epochRows = db
+            .select()
+            .from(chatMessages)
+            .where(eq(chatMessages.context_epoch, epoch))
+            .orderBy(desc(chatMessages.created_at))
+            .limit(60)
+            .all()
+            .reverse();
 
           const { recentRows, summary } = await compactHistoryWithSummary(
             client,
@@ -529,11 +559,17 @@ export async function POST(request: Request) {
 
       const assistantId = crypto.randomUUID();
       const assistantCreatedAt = new Date().toISOString();
-      await runMutation(
-        `INSERT INTO chat_messages (id, role, content, context_epoch, created_at)
-         VALUES (?, 'assistant', ?, ?, ?)`,
-        [assistantId, finalReply, epoch, assistantCreatedAt]
-      );
+      await withWrite((db) => {
+        db.insert(chatMessages)
+          .values({
+            id: assistantId,
+            role: "assistant",
+            content: finalReply,
+            context_epoch: epoch,
+            created_at: assistantCreatedAt,
+          })
+          .run();
+      });
 
       controller.enqueue(
         sseEncode({

@@ -470,7 +470,11 @@ export function AiChatCard() {
       }
     } else {
       const store = loadGuestStore();
-      setMessages(store.chatMessages ?? []);
+      const guestMsgs = store.chatMessages ?? [];
+      setMessages(guestMsgs);
+      const lastEpoch =
+        guestMsgs.length > 0 ? guestMsgs[guestMsgs.length - 1].context_epoch : 1;
+      setContextEpoch(lastEpoch || 1);
       const res = await fetch("/api/chat");
       if (res.ok) {
         const d = await res.json();
@@ -521,10 +525,13 @@ export function AiChatCard() {
             message: text,
             ...(authMode === "guest"
               ? {
-                guestHistory: nextMessages.slice(-8).map((m) => ({
-                  role: m.role,
-                  content: m.content,
-                })),
+                guestHistory: nextMessages
+                  .filter((m) => m.context_epoch === contextEpoch)
+                  .slice(-8)
+                  .map((m) => ({
+                    role: m.role,
+                    content: m.content,
+                  })),
               }
               : {}),
           }),
@@ -586,8 +593,12 @@ export function AiChatCard() {
                 accumulated += evt.content;
                 setStreamingText(accumulated);
               } else if (evt.type === "done" && evt.message) {
+                const finalMsg: ChatMessage =
+                  authMode === "guest"
+                    ? { ...evt.message, context_epoch: contextEpoch }
+                    : evt.message;
                 setMessages((prev) => {
-                  const updated = [...prev, evt.message!];
+                  const updated = [...prev, finalMsg];
                   if (authMode === "guest") {
                     const store = loadGuestStore();
                     store.chatMessages = updated;

@@ -132,7 +132,7 @@ export function SettingsModal() {
                   : "bg-dark-surface-container-high text-dark-on-surface-variant"
               }`}
             >
-              {authMode === "owner" ? "CHỦ SỞ HỮU (DB THẬT)" : "CHẾ ĐỘ THỬ (KHÁCH)"}
+              {authMode === "owner" ? "CHỦ SỞ HỮU" : "CHẾ ĐỘ KHÁCH"}
             </span>
           </div>
 

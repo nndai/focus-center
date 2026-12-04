@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { computeAnalytics } from "@/lib/analytics";
-import { runMutation } from "@/lib/db";
+import { focusSessions, tasks, withWrite } from "@/lib/db";
 import { getSetting, setSetting } from "@/lib/settings";
 
 describe("Analytics & Settings services", () => {
@@ -28,19 +28,57 @@ describe("Analytics & Settings services", () => {
 
   it("computes accurate weekly and monthly analytics", async () => {
     const now = new Date().toISOString();
-    await runMutation(
-      `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, sort_order, is_deleted, created_at)
-       VALUES
-       ('t1', 'Task Mon Done', '2026-11-30', NULL, 'done', 1, 1, 0, ?),
-       ('t2', 'Task Mon Todo', '2026-11-30', '10:00', 'todo', 0, 2, 0, ?),
-       ('t3', 'Task Thu Done', '2026-12-03', NULL, 'done', 1, 1, 0, ?)`,
-      [now, now, now]
-    );
-    await runMutation(
-      `INSERT INTO focus_sessions (id, session_date, mode, duration_sec, completed, started_at, ended_at)
-       VALUES ('fs1', '2026-12-03', 'focus', 1500, 1, ?, ?)`,
-      [now, now]
-    );
+    await withWrite((db) => {
+      db.insert(tasks)
+        .values([
+          {
+            id: "t1",
+            title: "Task Mon Done",
+            task_date: "2026-11-30",
+            scheduled_time: null,
+            status: "done",
+            reward_claimed: 1,
+            sort_order: 1,
+            is_deleted: 0,
+            created_at: now,
+          },
+          {
+            id: "t2",
+            title: "Task Mon Todo",
+            task_date: "2026-11-30",
+            scheduled_time: "10:00",
+            status: "todo",
+            reward_claimed: 0,
+            sort_order: 2,
+            is_deleted: 0,
+            created_at: now,
+          },
+          {
+            id: "t3",
+            title: "Task Thu Done",
+            task_date: "2026-12-03",
+            scheduled_time: null,
+            status: "done",
+            reward_claimed: 1,
+            sort_order: 1,
+            is_deleted: 0,
+            created_at: now,
+          },
+        ])
+        .run();
+
+      db.insert(focusSessions)
+        .values({
+          id: "fs1",
+          session_date: "2026-12-03",
+          mode: "focus",
+          duration_sec: 1500,
+          completed: 1,
+          started_at: now,
+          ended_at: now,
+        })
+        .run();
+    });
 
     const weekReport = await computeAnalytics("week", "2026-12-03");
     expect(weekReport.from).toBe("2026-11-30");
