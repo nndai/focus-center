@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Lock, Unlock, X } from "lucide-react";
+import { LogOut, Unlock, X } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 
 const CITY_PRESETS = [
@@ -173,8 +173,8 @@ export function SettingsModal() {
                 onClick={lockToGuest}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded btn-secondary text-xs"
               >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Khóa lại</span>
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Đăng xuất</span>
               </button>
             </div>
           )}
