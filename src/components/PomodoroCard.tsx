@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Minus, Pause, Play, Plus, RotateCcw, ClockFading } from "lucide-react";
+import {
+  ClockFading,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import { useI18n } from "@/lib/i18n";
 
@@ -36,13 +43,31 @@ function playGentleChime() {
  * Focus/break Pomodoro timer card with live countdown and session recording.
  */
 export function PomodoroCard() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const {
+    todayDate,
     pomodoroConfig,
     todayFocusCount,
     updatePomodoroDurations,
     recordFocusCompletion,
   } = useFocus();
+
+  const [slogan, setSlogan] = useState<{ en: string; vi: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/slogan?date=${encodeURIComponent(todayDate)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.en && d?.vi) {
+          setSlogan({ en: d.en, vi: d.vi });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [todayDate]);
 
   const [mode, setMode] = useState<"focus" | "break">("focus");
   const [running, setRunning] = useState(false);
@@ -169,6 +194,12 @@ export function PomodoroCard() {
           <h2 className="font-mono text-[11px] uppercase text-dark-outline">
             {t.pomodoro.title}
           </h2>
+          <span
+            title={t.pomodoro.sessionsBadgeTitle(todayFocusCount)}
+            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-success/15 text-success tabular-nums"
+          >
+            {t.pomodoro.sessionsBadge(todayFocusCount)}
+          </span>
         </div>
 
         <div className="flex items-center gap-1">
@@ -308,15 +339,12 @@ export function PomodoroCard() {
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 rounded-md bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 mt-0.5">
-          <span className="text-xs text-dark-on-surface-variant">
-            {t.pomodoro.completedTodayPrefix}{" "}
-            <strong className="text-dark-on-surface font-medium">{todayFocusCount}</strong>{" "}
-            {t.pomodoro.completedTodaySuffix}
-          </span>
-          <span className="font-mono text-[11px] text-dark-outline">
-            {t.pomodoro.summaryFormat(pomodoroConfig.focusMinutes, pomodoroConfig.breakMinutes)}
-          </span>
+        <div className="flex items-center justify-center pt-1 mt-2 text-center">
+          <p className="text-[13px] italic font-normal text-dark-on-surface leading-snug">
+            <span className="font-bold not-italic text-dark-primary mr-0.5">&ldquo;</span>
+            {slogan ? slogan[locale] : t.pomodoro.sloganLoading}
+            <span className="font-bold not-italic text-dark-primary ml-0.5">&rdquo;</span>
+          </p>
         </div>
       </div>
     </section>

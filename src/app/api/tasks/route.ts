@@ -15,6 +15,7 @@ import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { addDays, getTodayDateStr } from "@/lib/date";
 import { getDb, tasks, withWrite } from "@/lib/db";
+import { getAppConfig } from "@/lib/settings";
 import type { Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +47,8 @@ export async function GET(request: Request) {
   const dateParam = searchParams.get("date");
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
-  const today = getTodayDateStr();
+  const config = await getAppConfig();
+  const today = getTodayDateStr(new Date(), config.dayResetHour);
   const db = await getDb();
 
   if (fromParam && toParam) {
@@ -113,7 +115,8 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const today = getTodayDateStr();
+    const config = await getAppConfig();
+    const today = getTodayDateStr(new Date(), config.dayResetHour);
 
     const batchParsed = BatchTaskSchema.safeParse(body);
     const items = batchParsed.success

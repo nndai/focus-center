@@ -1,15 +1,32 @@
 const VN_TZ = "Asia/Ho_Chi_Minh";
 
 /**
- * Returns YYYY-MM-DD in Asia/Ho_Chi_Minh (UTC+7).
+ * Returns YYYY-MM-DD in Asia/Ho_Chi_Minh (UTC+7), optionally shifted by `dayResetHour` (0..6).
+ * For example, with `dayResetHour = 3`, times from 00:00 to 02:59:59 still belong to the previous logical day.
  */
-export function getTodayDateStr(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
+export function getTodayDateStr(
+  now: Date = new Date(),
+  dayResetHour = 0
+): string {
+  const calendarDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: VN_TZ,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+
+  const safeReset =
+    Number.isFinite(dayResetHour) && dayResetHour > 0
+      ? Math.min(6, Math.floor(dayResetHour))
+      : 0;
+  if (safeReset > 0) {
+    const { hour } = getVnTimeParts(now);
+    if (hour < safeReset) {
+      return addDays(calendarDate, -1);
+    }
+  }
+
+  return calendarDate;
 }
 
 /**

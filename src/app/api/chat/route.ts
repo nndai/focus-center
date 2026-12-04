@@ -202,7 +202,7 @@ export async function GET(request: Request) {
 
     const aiConfigured = Boolean(config.ai.apiKey);
 
-    const today = getTodayDateStr();
+    const today = getTodayDateStr(new Date(), config.dayResetHour);
     const db = await getDb();
     const messages = db
       .select()
@@ -473,7 +473,8 @@ export async function POST(request: Request) {
           const systemPrompt = await buildOwnerSystemPrompt(
             config.ownerName,
             summary,
-            locale
+            locale,
+            config.dayResetHour
           );
           const messages: ChatCompletionMessageParam[] = [
             { role: "system", content: systemPrompt },

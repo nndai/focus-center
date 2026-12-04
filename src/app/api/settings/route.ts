@@ -21,6 +21,7 @@ const UpdateSettingsSchema = z.object({
       breakMinutes: z.number().int().min(1).max(60),
     })
     .optional(),
+  dayResetHour: z.number().int().min(0).max(6).optional(),
 });
 
 export async function GET(request: Request) {
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
         ? config.weather
         : { city: config.weather.city, lat: 0, lon: 0 },
       pomodoro: config.pomodoro,
+      dayResetHour: config.dayResetHour,
       aiConfigured: isOwner
         ? Boolean(config.ai.apiKey)
         : Boolean(config.guestAi.apiKey),
@@ -72,6 +74,9 @@ export async function PATCH(request: Request) {
       if (data.pomodoro !== undefined) {
         await setSetting("pomodoro", data.pomodoro);
       }
+      if (data.dayResetHour !== undefined) {
+        await setSetting("day_reset_hour", data.dayResetHour);
+      }
 
       const updated = await getAppConfig();
       return NextResponse.json({
@@ -79,6 +84,7 @@ export async function PATCH(request: Request) {
         ownerName: updated.ownerName,
         weather: updated.weather,
         pomodoro: updated.pomodoro,
+        dayResetHour: updated.dayResetHour,
         aiConfigured: Boolean(updated.ai.apiKey),
       });
     } catch {

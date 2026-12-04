@@ -14,6 +14,7 @@ export interface GuestStoreData {
   youtubeTracks: YoutubeTrack[];
   focusSessions: FocusSession[];
   pomodoro: { focusMinutes: number; breakMinutes: number };
+  dayResetHour?: number;
   chatMessages: ChatMessage[];
 }
 
@@ -257,6 +258,7 @@ export function createInitialGuestData(locale: Locale = "en"): GuestStoreData {
     youtubeTracks,
     focusSessions,
     pomodoro: { focusMinutes: 25, breakMinutes: 5 },
+    dayResetHour: 0,
     chatMessages,
   };
 }

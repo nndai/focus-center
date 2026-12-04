@@ -6,6 +6,7 @@ import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { getDb, tasks, withWrite } from "@/lib/db";
+import { getAppConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,8 @@ export async function PATCH(
     const now = new Date().toISOString();
 
     if (data.action === "carry_to_today") {
-      const today = getTodayDateStr();
+      const config = await getAppConfig();
+      const today = getTodayDateStr(new Date(), config.dayResetHour);
       const newId = crypto.randomUUID();
       const carried = await withWrite((writeDb) => {
         const maxRow = writeDb

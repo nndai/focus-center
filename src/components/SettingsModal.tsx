@@ -31,6 +31,8 @@ export function SettingsModal() {
     authMode,
     ownerName,
     weatherConfig,
+    dayResetHour,
+    updateDayResetHour,
     unlockOwner,
     lockToGuest,
     saveOwnerSettings,
@@ -214,6 +216,37 @@ export function SettingsModal() {
                 {t.settings.languageVi}
               </button>
             </div>
+          </div>
+
+          {/* Day Rollover Hour (for late-night coding) */}
+          <div className="flex flex-col gap-1.5 pt-1 border-t border-dark-outline-variant/60">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] uppercase text-dark-outline">
+                {t.settings.dayResetTitle}
+              </span>
+              <span className="font-mono text-[11px] text-dark-primary">
+                {String(dayResetHour).padStart(2, "0")}:00
+              </span>
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {[0, 1, 2, 3, 4, 5, 6].map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => updateDayResetHour(h)}
+                  className={`py-1 rounded font-mono text-[11px] border transition-colors ${
+                    dayResetHour === h
+                      ? "bg-dark-primary text-dark-on-primary border-dark-primary font-semibold"
+                      : "bg-dark-surface-container-lowest text-dark-on-surface-variant border-dark-outline-variant hover:border-dark-primary"
+                  }`}
+                >
+                  {String(h).padStart(2, "0")}h
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-dark-outline">
+              {t.settings.dayResetHint(dayResetHour)}
+            </p>
           </div>
 
           <div className="flex items-center justify-between gap-2 flex-wrap pt-1">

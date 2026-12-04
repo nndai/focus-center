@@ -6,6 +6,7 @@ import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { dailyNotes, getDb, withWrite } from "@/lib/db";
+import { getAppConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,9 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const date = searchParams.get("date") || getTodayDateStr();
+  const dateParam = searchParams.get("date");
+  const date =
+    dateParam || getTodayDateStr(new Date(), (await getAppConfig()).dayResetHour);
   const db = await getDb();
 
   const note = db

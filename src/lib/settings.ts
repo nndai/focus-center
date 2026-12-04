@@ -32,6 +32,7 @@ export interface AppConfig {
   ownerName: string;
   weather: WeatherConfig;
   pomodoro: PomodoroConfig;
+  dayResetHour: number;
   ai: AiConfig;
   guestAi: AiConfig;
   limits: AiLimitsConfig;
@@ -121,11 +122,17 @@ export async function getAppConfig(): Promise<AppConfig> {
   };
 
   const chatContextEpoch = await getSetting<number>("chat_context_epoch", 1);
+  const rawDayReset = await getSetting<number>("day_reset_hour", 0);
+  const dayResetHour =
+    Number.isFinite(rawDayReset) && rawDayReset >= 0 && rawDayReset <= 6
+      ? Math.floor(rawDayReset)
+      : 0;
 
   return {
     ownerName,
     weather,
     pomodoro,
+    dayResetHour,
     ai,
     guestAi,
     limits,

@@ -326,7 +326,8 @@ export async function executeAiTool(
   mutated: string[];
   clientAction?: AiClientAction;
 }> {
-  const today = getTodayDateStr();
+  const appConfig = await getAppConfig();
+  const today = getTodayDateStr(new Date(), appConfig.dayResetHour);
   const now = new Date().toISOString();
   const action = typeof rawArgs.action === "string" ? rawArgs.action : "";
   const db = await getDb();

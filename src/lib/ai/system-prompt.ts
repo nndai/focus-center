@@ -44,10 +44,11 @@ export function getGuestSystemPrompt(locale: Locale = "en"): string {
 export async function buildOwnerSystemPrompt(
   ownerName: string,
   rollingSummary?: string | null,
-  locale: Locale = "en"
+  locale: Locale = "en",
+  dayResetHour = 0
 ): Promise<string> {
   const now = new Date();
-  const today = getTodayDateStr(now);
+  const today = getTodayDateStr(now, dayResetHour);
   const weekDays = getWeekRange(today);
   const db = await getDb();
   const memoryRows = db

@@ -24,7 +24,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const today = getTodayDateStr();
+  const config = await getAppConfig();
+  const today = getTodayDateStr(new Date(), config.dayResetHour);
   const db = await getDb();
   const countRow = db
     .select({ cnt: count() })
@@ -37,7 +38,6 @@ export async function GET(request: Request) {
       )
     )
     .get();
-  const config = await getAppConfig();
 
   return NextResponse.json({
     todayFocusCount: countRow?.cnt ?? 0,
@@ -64,7 +64,8 @@ export async function POST(request: Request) {
     }
 
     const { mode, duration_sec, started_at, ended_at, completed } = parsed.data;
-    const today = getTodayDateStr();
+    const config = await getAppConfig();
+    const today = getTodayDateStr(new Date(), config.dayResetHour);
     const id = crypto.randomUUID();
     const completedInt = completed ? 1 : 0;
 

@@ -95,6 +95,9 @@ export interface Messages {
     pause: string;
     start: string;
     resetAria: string;
+    sessionsBadge: (count: number) => string;
+    sessionsBadgeTitle: (count: number) => string;
+    sloganLoading: string;
     completedTodayPrefix: string;
     completedTodaySuffix: string;
     summaryFormat: (focusMin: number, breakMin: number) => string;
@@ -153,6 +156,8 @@ export interface Messages {
     languageTitle: string;
     languageEn: string;
     languageVi: string;
+    dayResetTitle: string;
+    dayResetHint: (hour: number) => string;
     darkMode: string;
     lightMode: string;
     customColorTitle: string;
