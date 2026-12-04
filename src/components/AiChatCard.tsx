@@ -19,11 +19,11 @@ import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
 import type { ChatMessage } from "@/lib/types";
 
 const INLINE_COLOR_CLASSES: Record<string, string> = {
-  green: "text-emerald-400",
-  red: "text-rose-400",
-  amber: "text-amber-300",
-  blue: "text-sky-400",
-  purple: "text-violet-400",
+  green: "text-emerald-600 dark:text-emerald-400",
+  red: "text-rose-600 dark:text-rose-400",
+  amber: "text-amber-600 dark:text-amber-300",
+  blue: "text-sky-600 dark:text-sky-400",
+  purple: "text-violet-600 dark:text-violet-400",
 };
 
 const INLINE_TOKEN_RE =
@@ -87,7 +87,7 @@ function renderInlineMarkdown(
           href={linkHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sky-400 underline underline-offset-2 hover:text-sky-300 transition-colors"
+          className="text-sky-600 dark:text-sky-400 underline underline-offset-2 hover:text-sky-500 dark:hover:text-sky-300 transition-colors"
         >
           {renderInlineMarkdown(linkLabel, allowColor)}
         </a>
@@ -96,7 +96,7 @@ function renderInlineMarkdown(
       nodes.push(
         <code
           key={key++}
-          className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/60 text-cyan-300"
+          className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-dark-surface-container-lowest border border-dark-outline-variant/60 text-cyan-700 dark:text-cyan-300"
         >
           {codeInner}
         </code>
@@ -113,7 +113,7 @@ function renderInlineMarkdown(
           key={key++}
           className={
             allowColor && !inheritBoldColor
-              ? "font-semibold text-white"
+              ? "font-semibold text-dark-on-surface"
               : "font-semibold"
           }
         >
@@ -126,7 +126,7 @@ function renderInlineMarkdown(
           key={key++}
           className={
             allowColor && !inheritBoldColor
-              ? "font-semibold text-white"
+              ? "font-semibold text-dark-on-surface"
               : "font-semibold"
           }
         >
@@ -318,10 +318,10 @@ function SimpleMarkdown({ content }: { content: string }) {
       const level = headingMatch[1].length;
       const headingCls =
         level === 1
-          ? "text-[15px] font-bold text-white border-b border-dark-outline-variant/80 pb-1 mt-1.5"
+          ? "text-[15px] font-bold text-dark-on-surface border-b border-dark-outline-variant/80 pb-1 mt-1.5"
           : level === 2
-            ? "text-[14px] font-bold text-amber-300 mt-1.5"
-            : "text-[13px] font-semibold text-amber-200 mt-1";
+            ? "text-[14px] font-bold text-amber-600 dark:text-amber-300 mt-1.5"
+            : "text-[13px] font-semibold text-amber-700 dark:text-amber-200 mt-1";
       blocks.push(
         <div key={`h-${i}`} className={headingCls}>
           {renderInlineMarkdown(headingMatch[2], true, true)}
@@ -341,7 +341,7 @@ function SimpleMarkdown({ content }: { content: string }) {
           style={{ paddingLeft: `${indent * 14 + 2}px` }}
           className="flex items-start gap-1.5"
         >
-          <span className="font-mono text-[11px] font-semibold text-cyan-300 mt-0.5 min-w-[1.1rem]">
+          <span className="font-mono text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 mt-0.5 min-w-[1.1rem]">
             {orderedMatch[2]}.
           </span>
           <span className="flex-1">
@@ -363,7 +363,7 @@ function SimpleMarkdown({ content }: { content: string }) {
           style={{ paddingLeft: `${indent * 14 + 4}px` }}
           className="flex items-start gap-1.5"
         >
-          <span className="text-cyan-300 mt-0.5">
+          <span className="text-cyan-700 dark:text-cyan-300 mt-0.5">
             {indent > 0 ? "◦" : "•"}
           </span>
           <span className="flex-1">{renderInlineMarkdown(bulletMatch[2])}</span>
@@ -787,7 +787,7 @@ export function AiChatCard() {
       {/* Single Continuous Chat Feed */}
       <div
         ref={feedRef}
-        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pr-1 -mr-4"
+        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pr-1 -mr-4 pb-0.5"
       >
         {messages.length === 0 && !streaming && (
           <div className="my-auto text-center px-3 py-6 flex flex-col items-center gap-3">
@@ -807,17 +807,17 @@ export function AiChatCard() {
                 {
                   text: "Tóm tắt việc cần làm hôm nay",
                   icon: ListChecks,
-                  iconCls: "text-sky-400",
+                  iconCls: "text-sky-600 dark:text-sky-400",
                 },
                 {
                   text: "Đọc ghi chú hôm nay",
                   icon: StickyNote,
-                  iconCls: "text-amber-300",
+                  iconCls: "text-amber-600 dark:text-amber-300",
                 },
                 {
                   text: "Lên lịch tập trung buổi chiều",
                   icon: Sparkles,
-                  iconCls: "text-violet-400",
+                  iconCls: "text-violet-600 dark:text-violet-400",
                 },
               ].map((item) => {
                 const Icon = item.icon;
@@ -868,13 +868,13 @@ export function AiChatCard() {
                   return (
                     <div className="self-start w-full rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 flex items-center gap-2.5">
                       <div className="w-7 h-7 rounded-md bg-rose-500/20 border border-rose-500/35 flex items-center justify-center shrink-0">
-                        <ServerOff className="w-3.5 h-3.5 text-rose-400" />
+                        <ServerOff className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                       </div>
                       <div className="flex flex-col justify-center gap-0.5 min-w-0">
-                        <span className="text-xs font-semibold text-rose-300 leading-tight">
+                        <span className="text-xs font-semibold text-rose-700 dark:text-rose-300 leading-tight">
                           Không thể kết nối AI Provider
                         </span>
-                        <p className="text-xs text-rose-200/85 leading-snug break-words">
+                        <p className="text-xs text-rose-600 dark:text-rose-200/85 leading-snug break-words">
                           {providerErr.detail ||
                             "Vui lòng kiểm tra cấu hình hoặc kết nối mạng."}
                         </p>
@@ -918,9 +918,9 @@ export function AiChatCard() {
             ) : (
               <>
                 {activeToolLabel ? (
-                  <Wrench className="w-3.5 h-3.5 text-amber-300 animate-pulse shrink-0" />
+                  <Wrench className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300 animate-pulse shrink-0" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5 text-sky-400 animate-pulse shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 animate-pulse shrink-0" />
                 )}
                 <span className="text-xs font-medium leading-none ai-shimmer-text">
                   {activeToolLabel ?? "Đang suy nghĩ"}
@@ -935,14 +935,14 @@ export function AiChatCard() {
       {errorMsg && (
         <div className="w-full rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <p className="text-xs text-rose-200 leading-none truncate">{errorMsg}</p>
+            <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+            <p className="text-xs text-rose-700 dark:text-rose-200 leading-none truncate">{errorMsg}</p>
           </div>
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
             aria-label="Đóng thông báo lỗi"
-            className="p-1 rounded text-rose-300/80 hover:text-rose-100 hover:bg-rose-500/20 transition-colors shrink-0 flex items-center justify-center"
+            className="p-1 rounded text-rose-600 dark:text-rose-300/80 hover:text-rose-800 dark:hover:text-rose-100 hover:bg-rose-500/20 transition-colors shrink-0 flex items-center justify-center"
           >
             <X className="w-3.5 h-3.5" />
           </button>

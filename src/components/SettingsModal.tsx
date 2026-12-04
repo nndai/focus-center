@@ -1,8 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { LogOut, Unlock, X } from "lucide-react";
+import { LogOut, Moon, RotateCcw, Sun, Unlock, X } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
+import {
+  ACCENT_PRESETS,
+  applyThemeToDom,
+  loadThemePrefs,
+  normalizeHex,
+  saveThemePrefs,
+  type ThemeMode,
+  type ThemePrefs,
+} from "@/lib/theme";
 
 const CITY_PRESETS = [
   { city: "TP.HCM", lat: 10.8231, lon: 106.6297 },
@@ -35,6 +44,22 @@ export function SettingsModal() {
   const [lonInput, setLonInput] = useState(String(weatherConfig.lon));
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [saveBusy, setSaveBusy] = useState(false);
+
+  const [themeMode, setThemeMode] = useState<ThemeMode>("dark");
+  const [themeAccent, setThemeAccent] = useState<string | null>(null);
+
+  useEffect(() => {
+    const prefs = loadThemePrefs();
+    setThemeMode(prefs.mode);
+    setThemeAccent(prefs.accent);
+  }, []);
+
+  function updateTheme(next: ThemePrefs) {
+    setThemeMode(next.mode);
+    setThemeAccent(next.accent);
+    saveThemePrefs(next);
+    applyThemeToDom(next);
+  }
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -117,6 +142,107 @@ export function SettingsModal() {
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Theme & Accent Color Card */}
+        <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-xs uppercase text-dark-outline">
+              GIAO DIỆN &amp; MÀU SẮC
+            </span>
+            <span className="font-mono text-[11px] text-dark-outline">
+              {themeMode === "light" ? "Sáng" : "Tối"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => updateTheme({ mode: "dark", accent: themeAccent })}
+              className={`flex items-center justify-center gap-2 rounded py-2 px-3 text-xs font-medium border transition-colors ${
+                themeMode === "dark"
+                  ? "bg-dark-primary text-dark-on-primary border-dark-primary"
+                  : "bg-dark-surface-container-lowest text-dark-on-surface-variant border-dark-outline-variant hover:border-dark-primary"
+              }`}
+            >
+              <Moon className="w-3.5 h-3.5" />
+              <span>Chế độ Tối</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => updateTheme({ mode: "light", accent: themeAccent })}
+              className={`flex items-center justify-center gap-2 rounded py-2 px-3 text-xs font-medium border transition-colors ${
+                themeMode === "light"
+                  ? "bg-dark-primary text-dark-on-primary border-dark-primary"
+                  : "bg-dark-surface-container-lowest text-dark-on-surface-variant border-dark-outline-variant hover:border-dark-primary"
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>Chế độ Sáng</span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              {ACCENT_PRESETS.map((preset) => {
+                const active =
+                  themeAccent?.toUpperCase() === preset.hex.toUpperCase();
+                return (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    title={preset.name}
+                    aria-label={`Chọn màu ${preset.name}`}
+                    onClick={() =>
+                      updateTheme({ mode: themeMode, accent: preset.hex })
+                    }
+                    style={{ backgroundColor: preset.hex }}
+                    className={`w-6 h-6 rounded-full transition-transform ${
+                      active
+                        ? "ring-2 ring-offset-2 ring-offset-dark-surface-container ring-dark-on-surface scale-110"
+                        : "opacity-85 hover:opacity-100 hover:scale-105"
+                    }`}
+                  />
+                );
+              })}
+
+              <label
+                title="Chọn màu tùy chỉnh"
+                className="inline-flex items-center gap-1.5 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2 py-1 text-[11px] font-mono text-dark-on-surface-variant hover:border-dark-primary cursor-pointer"
+              >
+                <input
+                  type="color"
+                  aria-label="Màu chủ đạo tùy chỉnh"
+                  value={
+                    themeAccent ??
+                    (themeMode === "light" ? "#2563EB" : "#4F8BFF")
+                  }
+                  onChange={(e) => {
+                    const hex = normalizeHex(e.target.value);
+                    if (hex) {
+                      updateTheme({ mode: themeMode, accent: hex });
+                    }
+                  }}
+                  className="w-4 h-4 p-0 border-0 bg-transparent cursor-pointer"
+                />
+                <span>
+                  {themeAccent ??
+                    (themeMode === "light" ? "#2563EB" : "#4F8BFF")}
+                </span>
+              </label>
+            </div>
+
+            {themeAccent && (
+              <button
+                type="button"
+                onClick={() => updateTheme({ mode: themeMode, accent: null })}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded btn-secondary text-[11px]"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Mặc định</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Access Mode Card */}
