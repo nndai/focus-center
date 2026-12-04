@@ -18,190 +18,106 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
   {
     type: "function",
     function: {
-      name: "get_tasks",
+      name: "tasks",
       description:
-        "Đọc danh sách nhiệm vụ trong cơ sở dữ liệu theo một ngày cụ thể hoặc khoảng ngày (VD: cả tuần hoặc cả tháng).",
+        "Manage daily/weekly tasks (list, create batch, update, delete, carry unfinished).",
       parameters: {
         type: "object",
         properties: {
-          date: {
+          action: {
             type: "string",
-            description: "Ngày cụ thể YYYY-MM-DD (mặc định là hôm nay).",
+            enum: ["list", "create", "update", "delete", "carry"],
           },
-          from: {
-            type: "string",
-            description: "Ngày bắt đầu khoảng YYYY-MM-DD.",
-          },
-          to: {
-            type: "string",
-            description: "Ngày kết thúc khoảng YYYY-MM-DD.",
-          },
-        },
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "create_tasks",
-      description:
-        "Tạo một hoặc nhiều nhiệm vụ mới (hỗ trợ lên lịch nhiệm vụ cho cả tuần cùng lúc).",
-      parameters: {
-        type: "object",
-        properties: {
+          date: { type: "string", description: "YYYY-MM-DD (default today)" },
+          from: { type: "string", description: "Start date YYYY-MM-DD" },
+          to: { type: "string", description: "End date YYYY-MM-DD" },
+          status: { type: "string", enum: ["todo", "done"] },
           tasks: {
             type: "array",
-            description: "Danh sách nhiệm vụ cần tạo.",
+            description: "Items for action=create",
             items: {
               type: "object",
               properties: {
-                title: { type: "string", description: "Tên nhiệm vụ." },
-                task_date: {
-                  type: "string",
-                  description: "Ngày thực hiện YYYY-MM-DD.",
-                },
+                title: { type: "string" },
+                task_date: { type: "string", description: "YYYY-MM-DD" },
                 scheduled_time: {
                   type: ["string", "null"],
-                  description: "Giờ hẹn HH:mm (tùy chọn, hoặc null).",
+                  description: "HH:mm or null",
                 },
               },
               required: ["title", "task_date"],
             },
           },
-        },
-        required: ["tasks"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "update_task",
-      description:
-        "Cập nhật tiêu đề, ngày, giờ hẹn hoặc trạng thái hoàn thành của một nhiệm vụ theo id.",
-      parameters: {
-        type: "object",
-        properties: {
-          id: { type: "string", description: "ID của nhiệm vụ." },
+          id: { type: "string", description: "Task ID for update/delete" },
+          ids: {
+            type: "array",
+            items: { type: "string" },
+            description: "Task IDs for batch delete",
+          },
           title: { type: "string" },
           task_date: { type: "string", description: "YYYY-MM-DD" },
           scheduled_time: { type: ["string", "null"] },
-          status: { type: "string", enum: ["todo", "done"] },
+          from_date: { type: "string", description: "Source YYYY-MM-DD for carry" },
+          to_date: { type: "string", description: "Target YYYY-MM-DD for carry" },
         },
-        required: ["id"],
+        required: ["action"],
       },
     },
   },
   {
     type: "function",
     function: {
-      name: "delete_task",
-      description: "Xóa mềm một nhiệm vụ theo id.",
+      name: "notes",
+      description: "Read or save daily notes.",
       parameters: {
         type: "object",
         properties: {
-          id: { type: "string", description: "ID của nhiệm vụ cần xóa." },
-        },
-        required: ["id"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "carry_unfinished_tasks",
-      description:
-        "Dời các nhiệm vụ chưa hoàn thành từ một ngày cũ sang ngày mới (mặc định sang hôm nay), giữ nguyên lịch sử ngày cũ.",
-      parameters: {
-        type: "object",
-        properties: {
-          from_date: { type: "string", description: "YYYY-MM-DD" },
-          to_date: {
-            type: "string",
-            description: "YYYY-MM-DD (mặc định là hôm nay).",
-          },
-        },
-        required: ["from_date"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "get_daily_note",
-      description: "Đọc nội dung ghi chú của một ngày cụ thể (mặc định hôm nay).",
-      parameters: {
-        type: "object",
-        properties: {
-          date: { type: "string", description: "YYYY-MM-DD" },
-        },
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "save_daily_note",
-      description: "Ghi thêm hoặc cập nhật ghi chú cho một ngày.",
-      parameters: {
-        type: "object",
-        properties: {
-          date: {
-            type: "string",
-            description: "YYYY-MM-DD (mặc định hôm nay).",
-          },
-          content: { type: "string", description: "Nội dung cần lưu." },
+          action: { type: "string", enum: ["get", "save"] },
+          date: { type: "string", description: "YYYY-MM-DD (default today)" },
+          from: { type: "string", description: "Range start YYYY-MM-DD for get" },
+          to: { type: "string", description: "Range end YYYY-MM-DD for get" },
+          content: { type: "string", description: "Note text for save" },
           mode: {
             type: "string",
             enum: ["append", "replace"],
-            description: "append để nối thêm vào cuối, replace để ghi đè.",
+            description: "Default append",
           },
         },
-        required: ["content"],
+        required: ["action"],
       },
     },
   },
   {
     type: "function",
     function: {
-      name: "save_memory",
+      name: "memory",
       description:
-        "Lưu thông tin cá nhân dài hạn, thói quen, sở thích hoặc ghi nhớ quan trọng của người dùng.",
+        "Manage durable user memories (profile, preference, habit, goal).",
       parameters: {
         type: "object",
         properties: {
-          content: { type: "string" },
-          category: { type: "string" },
+          action: { type: "string", enum: ["list", "save", "update", "delete"] },
+          id: { type: "string", description: "Memory ID for update/delete" },
+          content: { type: "string", description: "Concise durable fact" },
+          category: {
+            type: "string",
+            enum: ["profile", "preference", "habit", "goal", "general"],
+          },
         },
-        required: ["content"],
+        required: ["action"],
       },
     },
   },
   {
     type: "function",
     function: {
-      name: "delete_memory",
-      description: "Xóa một ghi nhớ dài hạn theo id khi người dùng muốn quên.",
-      parameters: {
-        type: "object",
-        properties: {
-          id: { type: "string" },
-        },
-        required: ["id"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "get_analytics",
-      description:
-        "Lấy báo cáo thống kê hiệu quả công việc (tuần/tháng) và số phiên Pomodoro.",
+      name: "analytics",
+      description: "Get weekly or monthly task & Pomodoro productivity report.",
       parameters: {
         type: "object",
         properties: {
           period: { type: "string", enum: ["week", "month"] },
-          date: { type: "string", description: "YYYY-MM-DD" },
+          date: { type: "string", description: "YYYY-MM-DD (default today)" },
         },
         required: ["period"],
       },
@@ -210,117 +126,92 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
   {
     type: "function",
     function: {
-      name: "get_youtube_tracks",
+      name: "youtube",
       description:
-        "Đọc danh sách các link nhạc YouTube đã lưu trong Focus Center.",
-      parameters: {
-        type: "object",
-        properties: {},
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "search_youtube_music",
-      description:
-        "Tìm kiếm bài hát, playlist hoặc kênh nhạc thật trên YouTube theo từ khóa. Luôn dùng tool này để tìm link thật thay vì tự bịa link YouTube.",
+        "Search/play YouTube music or manage saved playlist. Never invent URLs. play does NOT save unless save_to_playlist=true.",
       parameters: {
         type: "object",
         properties: {
-          query: {
+          action: {
             type: "string",
-            description: "Tên bài hát, ca sĩ hoặc thể loại nhạc cần tìm.",
+            enum: ["list", "search", "play", "add", "delete"],
           },
-          limit: {
-            type: "number",
-            description: "Số lượng kết quả tối đa (1-8, mặc định 5).",
-          },
-        },
-        required: ["query"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "add_youtube_track",
-      description:
-        "Thêm một link nhạc YouTube vào danh sách nhạc đã lưu. Có thể bật phát ngay nếu play_now = true.",
-      parameters: {
-        type: "object",
-        properties: {
-          url: {
-            type: "string",
-            description: "Link YouTube hợp lệ (watch, youtu.be, live, hoặc videoId).",
-          },
-          title: {
-            type: "string",
-            description: "Tên bài nhạc / kênh nhạc gợi nhớ.",
-          },
-          play_now: {
-            type: "boolean",
-            description: "Nếu true sẽ phát ngay bài vừa thêm trên trình phát YouTube.",
-          },
-        },
-        required: ["url"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "delete_youtube_track",
-      description: "Xóa một bài nhạc khỏi danh sách nhạc YouTube đã lưu theo id.",
-      parameters: {
-        type: "object",
-        properties: {
-          id: { type: "string", description: "ID của bài nhạc cần xóa." },
-        },
-        required: ["id"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "play_youtube_music",
-      description:
-        "Bật phát nhạc ngay trên trình phát YouTube của Focus Center. Có thể truyền track_id (bài có sẵn), url (link YouTube cụ thể), hoặc query (tên bài/thể loại để tự tìm link YouTube thật rồi phát).",
-      parameters: {
-        type: "object",
-        properties: {
-          track_id: {
-            type: "string",
-            description: "ID của bài nhạc đã lưu trong danh sách.",
-          },
-          url: {
-            type: "string",
-            description: "Link YouTube cụ thể muốn phát ngay.",
-          },
-          title: {
-            type: "string",
-            description: "Tên bài nhạc (khi truyền url).",
-          },
-          query: {
-            type: "string",
-            description:
-              "Từ khóa tìm nhạc (VD: 'lofi mưa đêm', 'Sơn Tùng', 'piano tập trung'). Tool sẽ tự tìm bài khớp hoặc search YouTube thật.",
-          },
+          query: { type: "string", description: "Search keyword for search/play" },
+          limit: { type: "number", description: "1-8 (default 5)" },
+          track_id: { type: "string", description: "Saved track ID for play" },
+          id: { type: "string", description: "Saved track ID for delete" },
+          url: { type: "string", description: "Valid YouTube URL or videoId" },
+          title: { type: "string" },
+          play_now: { type: "boolean", description: "Play immediately on add" },
           save_to_playlist: {
             type: "boolean",
-            description:
-              "Lưu bài vừa tìm/chọn vào danh sách nhạc (mặc định true).",
+            description: "Save track on play (default false)",
           },
         },
+        required: ["action"],
       },
     },
   },
 ];
 
-/**
- * Inserts a YouTube track if its `video_id` is not already saved.
- */
+export function getToolStatusLabel(
+  name: string,
+  args: Record<string, unknown>
+): string {
+  const action = typeof args.action === "string" ? args.action : "";
+  switch (name) {
+    case "tasks":
+      if (action === "create") return "Đang tạo nhiệm vụ";
+      if (action === "update") return "Đang cập nhật nhiệm vụ";
+      if (action === "delete") return "Đang xóa nhiệm vụ";
+      if (action === "carry") return "Đang dời nhiệm vụ";
+      return "Đang đọc nhiệm vụ";
+    case "notes":
+      return action === "save" ? "Đang lưu ghi chú" : "Đang đọc ghi chú";
+    case "memory":
+      if (action === "save") return "Đang lưu ghi nhớ";
+      if (action === "update") return "Đang cập nhật ghi nhớ";
+      if (action === "delete") return "Đang xóa ghi nhớ";
+      return "Đang đọc ghi nhớ";
+    case "analytics":
+      return "Đang xem thống kê";
+    case "youtube":
+      if (action === "search") return "Đang tìm nhạc YouTube";
+      if (action === "play") return "Đang phát nhạc YouTube";
+      if (action === "add") return "Đang thêm nhạc YouTube";
+      if (action === "delete") return "Đang xóa nhạc YouTube";
+      return "Đang đọc danh sách nhạc";
+    default:
+      return `Đang chạy ${name}`;
+  }
+}
+
+function compactTask(t: Task) {
+  return {
+    id: t.id,
+    title: t.title,
+    date: t.task_date,
+    ...(t.scheduled_time ? { time: t.scheduled_time } : {}),
+    status: t.status,
+  };
+}
+
+function compactTrack(t: YoutubeTrack) {
+  return {
+    id: t.id,
+    title: t.title,
+    videoId: t.video_id,
+  };
+}
+
+function compactMemory(m: MemoryItem) {
+  return {
+    id: m.id,
+    category: m.category,
+    content: m.content,
+  };
+}
+
 async function upsertYoutubeTrack(
   url: string,
   titleHint?: string
@@ -348,15 +239,16 @@ async function upsertYoutubeTrack(
      VALUES (?, ?, ?, ?, ?, ?)`,
     [id, title, yt.normalizedUrl, yt.videoId, (maxRow?.max_order ?? 0) + 1, now]
   );
-  const created = await queryOne<YoutubeTrack>(
+
+  const track = await queryOne<YoutubeTrack>(
     "SELECT * FROM youtube_tracks WHERE id = ?",
     [id]
   );
-  return created ? { track: created, created: true } : null;
+  return track ? { track, created: true } : null;
 }
 
 /**
- * Executes an AI DB/YouTube tool call and returns mutated tables plus optional client actions.
+ * Executes an AI tool call against SQLite or YouTube and returns compact JSON + mutated domains.
  */
 export async function executeAiTool(
   name: string,
@@ -368,433 +260,495 @@ export async function executeAiTool(
 }> {
   const today = getTodayDateStr();
   const now = new Date().toISOString();
+  const action = typeof rawArgs.action === "string" ? rawArgs.action : "";
 
   switch (name) {
-    case "get_tasks": {
-      const from = typeof rawArgs.from === "string" ? rawArgs.from : null;
-      const to = typeof rawArgs.to === "string" ? rawArgs.to : null;
-      if (from && to) {
-        const tasks = await queryAll<Task>(
-          `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date >= ? AND task_date <= ?
-           ORDER BY task_date ASC, sort_order ASC`,
-          [from, to]
-        );
-        return { result: { tasks }, mutated: [] };
-      }
-      const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
-      const tasks = await queryAll<Task>(
-        `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date = ?
-         ORDER BY sort_order ASC, created_at ASC`,
-        [date]
-      );
-      return { result: { date, tasks }, mutated: [] };
-    }
+    case "tasks": {
+      if (action === "list") {
+        const from = typeof rawArgs.from === "string" ? rawArgs.from : undefined;
+        const to = typeof rawArgs.to === "string" ? rawArgs.to : undefined;
+        const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
+        const statusFilter =
+          rawArgs.status === "todo" || rawArgs.status === "done"
+            ? rawArgs.status
+            : undefined;
 
-    case "create_tasks": {
-      const items = Array.isArray(rawArgs.tasks)
-        ? (rawArgs.tasks as Array<{
-            title: string;
-            task_date?: string;
-            scheduled_time?: string | null;
-          }>)
-        : [];
-      const created: Task[] = [];
-      for (const item of items) {
-        if (!item?.title?.trim()) continue;
-        const taskDate = item.task_date || today;
-        const maxRow = await queryOne<{ max_order: number | null }>(
-          "SELECT MAX(sort_order) AS max_order FROM tasks WHERE task_date = ?",
-          [taskDate]
-        );
-        const id = crypto.randomUUID();
-        await runMutation(
-          `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
-           VALUES (?, ?, ?, ?, 'todo', 0, NULL, ?, 0, ?, NULL)`,
-          [
+        let tasks: Task[];
+        if (from && to) {
+          tasks = statusFilter
+            ? await queryAll<Task>(
+                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date >= ? AND task_date <= ? AND status = ?
+                 ORDER BY task_date ASC, sort_order ASC, created_at ASC`,
+                [from, to, statusFilter]
+              )
+            : await queryAll<Task>(
+                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date >= ? AND task_date <= ?
+                 ORDER BY task_date ASC, sort_order ASC, created_at ASC`,
+                [from, to]
+              );
+        } else {
+          tasks = statusFilter
+            ? await queryAll<Task>(
+                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date = ? AND status = ?
+                 ORDER BY sort_order ASC, created_at ASC`,
+                [date, statusFilter]
+              )
+            : await queryAll<Task>(
+                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date = ?
+                 ORDER BY sort_order ASC, created_at ASC`,
+                [date]
+              );
+        }
+        return {
+          result: { count: tasks.length, tasks: tasks.map(compactTask) },
+          mutated: [],
+        };
+      }
+
+      if (action === "create") {
+        const inputTasks = Array.isArray(rawArgs.tasks) ? rawArgs.tasks : [];
+        const created: Task[] = [];
+        for (const item of inputTasks) {
+          const obj = item as Record<string, unknown>;
+          const title = String(obj.title ?? "").trim();
+          const taskDate =
+            typeof obj.task_date === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(obj.task_date)
+              ? obj.task_date
+              : today;
+          const scheduledTime =
+            typeof obj.scheduled_time === "string" &&
+            /^\d{2}:\d{2}$/.test(obj.scheduled_time)
+              ? obj.scheduled_time
+              : null;
+          if (!title) continue;
+
+          const id = crypto.randomUUID();
+          const maxRow = await queryOne<{ max_order: number | null }>(
+            "SELECT MAX(sort_order) AS max_order FROM tasks WHERE task_date = ?",
+            [taskDate]
+          );
+          const sortOrder = (maxRow?.max_order ?? 0) + 1;
+          await runMutation(
+            `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
+             VALUES (?, ?, ?, ?, 'todo', 0, NULL, ?, 0, ?, NULL)`,
+            [id, title, taskDate, scheduledTime, sortOrder, now]
+          );
+          const row = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
             id,
-            item.title.trim(),
-            taskDate,
-            item.scheduled_time ?? null,
-            (maxRow?.max_order ?? 0) + 1,
-            now,
-          ]
+          ]);
+          if (row) created.push(row);
+        }
+        return {
+          result: {
+            created: created.length,
+            tasks: created.map(compactTask),
+          },
+          mutated: created.length > 0 ? ["tasks"] : [],
+        };
+      }
+
+      if (action === "update") {
+        const id = String(rawArgs.id ?? "");
+        const existing = await queryOne<Task>(
+          "SELECT * FROM tasks WHERE id = ? AND is_deleted = 0",
+          [id]
         );
-        const row = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
+        if (!existing) {
+          return { result: { error: "Task not found." }, mutated: [] };
+        }
+        const nextTitle =
+          typeof rawArgs.title === "string" && rawArgs.title.trim()
+            ? rawArgs.title.trim()
+            : existing.title;
+        const nextDate =
+          typeof rawArgs.task_date === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(rawArgs.task_date)
+            ? rawArgs.task_date
+            : existing.task_date;
+        const nextTime =
+          rawArgs.scheduled_time !== undefined
+            ? (rawArgs.scheduled_time as string | null)
+            : existing.scheduled_time;
+        const nextStatus =
+          rawArgs.status === "done" || rawArgs.status === "todo"
+            ? rawArgs.status
+            : existing.status;
+
+        let completedAt = existing.completed_at;
+        if (nextStatus === "done" && existing.status !== "done") {
+          completedAt = now;
+        } else if (nextStatus === "todo") {
+          completedAt = null;
+        }
+
+        await runMutation(
+          `UPDATE tasks
+           SET title = ?, task_date = ?, scheduled_time = ?, status = ?, completed_at = ?
+           WHERE id = ?`,
+          [nextTitle, nextDate, nextTime, nextStatus, completedAt, id]
+        );
+        const updated = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
           id,
         ]);
-        if (row) created.push(row);
-      }
-      return { result: { createdCount: created.length, tasks: created }, mutated: ["tasks"] };
-    }
-
-    case "update_task": {
-      const id = String(rawArgs.id ?? "");
-      const existing = await queryOne<Task>(
-        "SELECT * FROM tasks WHERE id = ? AND is_deleted = 0",
-        [id]
-      );
-      if (!existing) {
-        return { result: { error: "Không tìm thấy nhiệm vụ." }, mutated: [] };
+        return {
+          result: { task: updated ? compactTask(updated) : null },
+          mutated: ["tasks"],
+        };
       }
 
-      const nextTitle =
-        typeof rawArgs.title === "string" ? rawArgs.title.trim() : existing.title;
-      const nextDate =
-        typeof rawArgs.task_date === "string"
-          ? rawArgs.task_date
-          : existing.task_date;
-      const nextTime =
-        rawArgs.scheduled_time !== undefined
-          ? (rawArgs.scheduled_time as string | null)
-          : existing.scheduled_time;
-      const nextStatus =
-        rawArgs.status === "done" || rawArgs.status === "todo"
-          ? rawArgs.status
-          : existing.status;
-
-      let completedAt = existing.completed_at;
-      const mutated = ["tasks"];
-
-      if (nextStatus === "done" && existing.status !== "done") {
-        completedAt = now;
-      } else if (nextStatus === "todo") {
-        completedAt = null;
+      if (action === "delete") {
+        const ids: string[] = [];
+        if (typeof rawArgs.id === "string" && rawArgs.id.trim()) {
+          ids.push(rawArgs.id.trim());
+        }
+        if (Array.isArray(rawArgs.ids)) {
+          for (const rawId of rawArgs.ids) {
+            if (typeof rawId === "string" && rawId.trim()) {
+              ids.push(rawId.trim());
+            }
+          }
+        }
+        if (ids.length === 0) {
+          return { result: { error: "Missing task id(s)." }, mutated: [] };
+        }
+        for (const id of ids) {
+          await runMutation("UPDATE tasks SET is_deleted = 1 WHERE id = ?", [id]);
+        }
+        return { result: { ok: true, deleted: ids.length }, mutated: ["tasks"] };
       }
 
-      await runMutation(
-        `UPDATE tasks
-         SET title = ?, task_date = ?, scheduled_time = ?, status = ?, completed_at = ?
-         WHERE id = ?`,
-        [
-          nextTitle,
-          nextDate,
-          nextTime,
-          nextStatus,
-          completedAt,
-          id,
-        ]
-      );
-      const updated = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
-        id,
-      ]);
-      return { result: { task: updated }, mutated };
+      if (action === "carry") {
+        const fromDate = String(rawArgs.from_date ?? "");
+        const toDate =
+          typeof rawArgs.to_date === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(rawArgs.to_date)
+            ? rawArgs.to_date
+            : today;
+        const unfinished = await queryAll<Task>(
+          `SELECT * FROM tasks
+           WHERE task_date = ? AND status = 'todo' AND is_deleted = 0
+             AND id NOT IN (SELECT carried_from_id FROM tasks WHERE carried_from_id IS NOT NULL AND is_deleted = 0)`,
+          [fromDate]
+        );
+        const carried: Task[] = [];
+        for (const item of unfinished) {
+          const newId = crypto.randomUUID();
+          await runMutation(
+            `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
+             VALUES (?, ?, ?, ?, 'todo', 0, ?, ?, 0, ?, NULL)`,
+            [
+              newId,
+              item.title,
+              toDate,
+              item.scheduled_time,
+              item.id,
+              item.sort_order,
+              now,
+            ]
+          );
+          const row = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
+            newId,
+          ]);
+          if (row) carried.push(row);
+        }
+        return {
+          result: {
+            carried: carried.length,
+            tasks: carried.map(compactTask),
+          },
+          mutated: carried.length > 0 ? ["tasks"] : [],
+        };
+      }
+
+      return { result: { error: `Invalid tasks action: ${action}` }, mutated: [] };
     }
 
-    case "delete_task": {
-      const id = String(rawArgs.id ?? "");
-      await runMutation("UPDATE tasks SET is_deleted = 1 WHERE id = ?", [id]);
-      return { result: { ok: true, id }, mutated: ["tasks"] };
+    case "notes": {
+      if (action === "get") {
+        const from = typeof rawArgs.from === "string" ? rawArgs.from : undefined;
+        const to = typeof rawArgs.to === "string" ? rawArgs.to : undefined;
+        if (from && to) {
+          const rows = await queryAll<DailyNote>(
+            "SELECT * FROM daily_notes WHERE note_date >= ? AND note_date <= ? ORDER BY note_date ASC",
+            [from, to]
+          );
+          return {
+            result: {
+              notes: rows.map((n) => ({ date: n.note_date, content: n.content })),
+            },
+            mutated: [],
+          };
+        }
+        const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
+        const note = await queryOne<DailyNote>(
+          "SELECT * FROM daily_notes WHERE note_date = ?",
+          [date]
+        );
+        return {
+          result: { date, content: note?.content ?? "" },
+          mutated: [],
+        };
+      }
+
+      if (action === "save") {
+        const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
+        const content = String(rawArgs.content ?? "");
+        const mode = rawArgs.mode === "replace" ? "replace" : "append";
+        const existing = await queryOne<DailyNote>(
+          "SELECT * FROM daily_notes WHERE note_date = ?",
+          [date]
+        );
+        const nextContent =
+          mode === "append" && existing?.content
+            ? `${existing.content}\n${content}`
+            : content;
+
+        if (existing) {
+          await runMutation(
+            "UPDATE daily_notes SET content = ?, updated_at = ? WHERE note_date = ?",
+            [nextContent, now, date]
+          );
+        } else {
+          await runMutation(
+            "INSERT INTO daily_notes (id, note_date, content, updated_at) VALUES (?, ?, ?, ?)",
+            [crypto.randomUUID(), date, nextContent, now]
+          );
+        }
+        return {
+          result: { ok: true, date, content: nextContent },
+          mutated: ["notes"],
+        };
+      }
+
+      return { result: { error: `Invalid notes action: ${action}` }, mutated: [] };
     }
 
-    case "carry_unfinished_tasks": {
-      const fromDate = String(rawArgs.from_date ?? "");
-      const toDate =
-        typeof rawArgs.to_date === "string" ? rawArgs.to_date : today;
-      const unfinished = await queryAll<Task>(
-        `SELECT y.* FROM tasks y
-         WHERE y.is_deleted = 0 AND y.task_date = ? AND y.status = 'todo'
-           AND NOT EXISTS (
-             SELECT 1 FROM tasks c WHERE c.carried_from_id = y.id AND c.is_deleted = 0
-           )`,
-        [fromDate]
-      );
-      const carried: Task[] = [];
-      for (const item of unfinished) {
+    case "memory": {
+      if (action === "list") {
+        const category =
+          typeof rawArgs.category === "string" && rawArgs.category.trim()
+            ? rawArgs.category.trim()
+            : undefined;
+        const rows = category
+          ? await queryAll<MemoryItem>(
+              "SELECT * FROM memories WHERE category = ? ORDER BY updated_at DESC LIMIT 40",
+              [category]
+            )
+          : await queryAll<MemoryItem>(
+              "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 40"
+            );
+        return {
+          result: { count: rows.length, memories: rows.map(compactMemory) },
+          mutated: [],
+        };
+      }
+
+      if (action === "save") {
+        const content = String(rawArgs.content ?? "").trim();
+        const category = String(rawArgs.category ?? "general").trim() || "general";
+        if (!content) {
+          return { result: { error: "Empty memory content." }, mutated: [] };
+        }
         const id = crypto.randomUUID();
         await runMutation(
-          `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
-           VALUES (?, ?, ?, ?, 'todo', 0, ?, ?, 0, ?, NULL)`,
-          [
-            id,
-            item.title,
-            toDate,
-            item.scheduled_time,
-            item.id,
-            item.sort_order,
-            now,
-          ]
+          `INSERT INTO memories (id, content, category, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?)`,
+          [id, content, category, now, now]
         );
-        const row = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
-          id,
-        ]);
-        if (row) carried.push(row);
+        return {
+          result: { ok: true, id, category, content },
+          mutated: ["memories"],
+        };
       }
-      return {
-        result: { carriedCount: carried.length, tasks: carried },
-        mutated: carried.length > 0 ? ["tasks"] : [],
-      };
+
+      if (action === "update") {
+        const id = String(rawArgs.id ?? "").trim();
+        const content = String(rawArgs.content ?? "").trim();
+        const existing = await queryOne<MemoryItem>(
+          "SELECT * FROM memories WHERE id = ?",
+          [id]
+        );
+        if (!existing) {
+          return { result: { error: "Memory not found." }, mutated: [] };
+        }
+        const nextCategory =
+          typeof rawArgs.category === "string" && rawArgs.category.trim()
+            ? rawArgs.category.trim()
+            : existing.category;
+        await runMutation(
+          "UPDATE memories SET content = ?, category = ?, updated_at = ? WHERE id = ?",
+          [content || existing.content, nextCategory, now, id]
+        );
+        return {
+          result: { ok: true, id, category: nextCategory, content: content || existing.content },
+          mutated: ["memories"],
+        };
+      }
+
+      if (action === "delete") {
+        const id = String(rawArgs.id ?? "").trim();
+        await runMutation("DELETE FROM memories WHERE id = ?", [id]);
+        return { result: { ok: true, id }, mutated: ["memories"] };
+      }
+
+      return { result: { error: `Invalid memory action: ${action}` }, mutated: [] };
     }
 
-    case "get_daily_note": {
+    case "analytics": {
+      const period = rawArgs.period === "month" ? "month" : "week";
       const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
-      const note = await queryOne<DailyNote>(
-        "SELECT * FROM daily_notes WHERE note_date = ?",
-        [date]
-      );
+      const report = await computeAnalytics(period, date);
       return {
-        result: { date, content: note?.content ?? "" },
+        result: {
+          period: report.period,
+          from: report.from,
+          to: report.to,
+          totalTasks: report.totalTasks,
+          completedTasks: report.completedTasks,
+          unfinishedTasks: report.unfinishedTasks,
+          completionRate: report.completionRate,
+          focusSessions: report.focusSessionsCount,
+          focusMinutes: report.focusMinutesTotal,
+          bestDay: report.bestDay,
+          unfinished: report.unfinishedItems.slice(0, 10).map((t) => ({
+            title: t.title,
+            date: t.task_date,
+          })),
+        },
         mutated: [],
       };
     }
 
-    case "save_daily_note": {
-      const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
-      const content = String(rawArgs.content ?? "");
-      const mode = rawArgs.mode === "replace" ? "replace" : "append";
-      const existing = await queryOne<DailyNote>(
-        "SELECT * FROM daily_notes WHERE note_date = ?",
-        [date]
-      );
-      const finalContent =
-        mode === "append" && existing?.content
-          ? `${existing.content}\n${content}`
-          : content;
-
-      await runMutation(
-        `INSERT INTO daily_notes (id, note_date, content, updated_at)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT(note_date) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at`,
-        [crypto.randomUUID(), date, finalContent, now]
-      );
-      return {
-        result: { date, content: finalContent },
-        mutated: ["notes"],
-      };
-    }
-
-    case "save_memory": {
-      const content = String(rawArgs.content ?? "").trim();
-      const category =
-        typeof rawArgs.category === "string" ? rawArgs.category : "general";
-      if (!content) {
-        return { result: { error: "Nội dung rỗng." }, mutated: [] };
-      }
-      const id = crypto.randomUUID();
-      await runMutation(
-        `INSERT INTO memories (id, content, category, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?)`,
-        [id, content, category, now, now]
-      );
-      return { result: { id, content, category }, mutated: ["memories"] };
-    }
-
-    case "delete_memory": {
-      const id = String(rawArgs.id ?? "");
-      await runMutation("DELETE FROM memories WHERE id = ?", [id]);
-      return { result: { ok: true, id }, mutated: ["memories"] };
-    }
-
-    case "get_analytics": {
-      const period = rawArgs.period === "month" ? "month" : "week";
-      const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
-      const report = await computeAnalytics(period, date);
-      return { result: { report }, mutated: [] };
-    }
-
-    case "get_youtube_tracks": {
-      const tracks = await queryAll<YoutubeTrack>(
-        "SELECT * FROM youtube_tracks ORDER BY sort_order ASC, created_at ASC"
-      );
-      return { result: { count: tracks.length, tracks }, mutated: [] };
-    }
-
-    case "search_youtube_music": {
-      const query = String(rawArgs.query ?? "").trim();
-      const limit =
-        typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit)
-          ? rawArgs.limit
-          : 5;
-      if (!query) {
-        return { result: { error: "Vui lòng nhập từ khóa tìm nhạc." }, mutated: [] };
-      }
-      try {
-        const results = await searchYoutubeVideos(query, limit);
-        return {
-          result: { query, count: results.length, results },
-          mutated: [],
-        };
-      } catch (err) {
-        return {
-          result: {
-            error: `Không tìm được nhạc trên YouTube: ${
-              err instanceof Error ? err.message : "Lỗi mạng"
-            }`,
-          },
-          mutated: [],
-        };
-      }
-    }
-
-    case "add_youtube_track": {
-      const url = String(rawArgs.url ?? "").trim();
-      const title =
-        typeof rawArgs.title === "string" ? rawArgs.title.trim() : undefined;
-      const playNow = Boolean(rawArgs.play_now);
-      const saved = await upsertYoutubeTrack(url, title);
-      if (!saved) {
-        return {
-          result: { error: "Link YouTube không đúng định dạng." },
-          mutated: [],
-        };
-      }
-      return {
-        result: {
-          track: saved.track,
-          alreadyExisted: !saved.created,
-          playingNow: playNow,
-        },
-        mutated: saved.created ? ["youtube"] : [],
-        ...(playNow
-          ? {
-              clientAction: {
-                type: "play_youtube" as const,
-                trackId: saved.track.id,
-                videoId: saved.track.video_id,
-                title: saved.track.title,
-                autoplay: true,
-              },
-            }
-          : {}),
-      };
-    }
-
-    case "delete_youtube_track": {
-      const id = String(rawArgs.id ?? "").trim();
-      if (!id) {
-        return { result: { error: "Thiếu ID bài nhạc." }, mutated: [] };
-      }
-      await runMutation("DELETE FROM youtube_tracks WHERE id = ?", [id]);
-      return { result: { ok: true, id }, mutated: ["youtube"] };
-    }
-
-    case "play_youtube_music": {
-      const trackId =
-        typeof rawArgs.track_id === "string" ? rawArgs.track_id.trim() : "";
-      const url = typeof rawArgs.url === "string" ? rawArgs.url.trim() : "";
-      const titleHint =
-        typeof rawArgs.title === "string" ? rawArgs.title.trim() : "";
-      const query =
-        typeof rawArgs.query === "string" ? rawArgs.query.trim() : "";
-      const saveToPlaylist = rawArgs.save_to_playlist !== false;
-
-      // 1. Play existing track by ID
-      if (trackId) {
-        const track = await queryOne<YoutubeTrack>(
-          "SELECT * FROM youtube_tracks WHERE id = ?",
-          [trackId]
-        );
-        if (!track) {
-          return {
-            result: { error: "Không tìm thấy bài nhạc trong danh sách." },
-            mutated: [],
-          };
-        }
-        return {
-          result: { playing: track, source: "playlist" },
-          mutated: [],
-          clientAction: {
-            type: "play_youtube",
-            trackId: track.id,
-            videoId: track.video_id,
-            title: track.title,
-            autoplay: true,
-          },
-        };
-      }
-
-      // 2. Play by direct URL
-      if (url) {
-        const yt = parseYoutubeUrl(url);
-        if (!yt) {
-          return {
-            result: { error: "Link YouTube không hợp lệ." },
-            mutated: [],
-          };
-        }
-        if (saveToPlaylist) {
-          const saved = await upsertYoutubeTrack(url, titleHint);
-          if (saved) {
-            return {
-              result: {
-                playing: saved.track,
-                savedToPlaylist: true,
-                alreadyExisted: !saved.created,
-              },
-              mutated: saved.created ? ["youtube"] : [],
-              clientAction: {
-                type: "play_youtube",
-                trackId: saved.track.id,
-                videoId: saved.track.video_id,
-                title: saved.track.title,
-                autoplay: true,
-              },
-            };
-          }
-        }
-        const finalTitle = titleHint || `YouTube • ${yt.videoId}`;
-        return {
-          result: {
-            playing: {
-              title: finalTitle,
-              video_id: yt.videoId,
-              youtube_url: yt.normalizedUrl,
-            },
-            savedToPlaylist: false,
-          },
-          mutated: [],
-          clientAction: {
-            type: "play_youtube",
-            videoId: yt.videoId,
-            title: finalTitle,
-            autoplay: true,
-          },
-        };
-      }
-
-      // 3. Play by search query: check saved tracks first, then search YouTube live
-      if (query) {
+    case "youtube": {
+      if (action === "list") {
         const tracks = await queryAll<YoutubeTrack>(
           "SELECT * FROM youtube_tracks ORDER BY sort_order ASC, created_at ASC"
         );
-        const qLower = query.toLowerCase();
-        const savedMatch = tracks.find((t) =>
-          t.title.toLowerCase().includes(qLower)
-        );
-        if (savedMatch) {
+        return {
+          result: { count: tracks.length, tracks: tracks.map(compactTrack) },
+          mutated: [],
+        };
+      }
+
+      if (action === "search") {
+        const query = String(rawArgs.query ?? "").trim();
+        const limit =
+          typeof rawArgs.limit === "number" && Number.isFinite(rawArgs.limit)
+            ? rawArgs.limit
+            : 5;
+        if (!query) {
+          return { result: { error: "Missing search query." }, mutated: [] };
+        }
+        try {
+          const results = await searchYoutubeVideos(query, limit);
           return {
-            result: { playing: savedMatch, source: "playlist" },
+            result: {
+              query,
+              results: results.map((r) => ({
+                videoId: r.videoId,
+                title: r.title,
+                channel: r.channel,
+                duration: r.duration,
+              })),
+            },
+            mutated: [],
+          };
+        } catch (err) {
+          return {
+            result: {
+              error: `YouTube search failed: ${
+                err instanceof Error ? err.message : "network error"
+              }`,
+            },
+            mutated: [],
+          };
+        }
+      }
+
+      if (action === "add") {
+        const url = String(rawArgs.url ?? "").trim();
+        const title =
+          typeof rawArgs.title === "string" ? rawArgs.title.trim() : undefined;
+        const playNow = Boolean(rawArgs.play_now);
+        const saved = await upsertYoutubeTrack(url, title);
+        if (!saved) {
+          return { result: { error: "Invalid YouTube URL." }, mutated: [] };
+        }
+        return {
+          result: {
+            track: compactTrack(saved.track),
+            alreadyExisted: !saved.created,
+            playingNow: playNow,
+          },
+          mutated: saved.created ? ["youtube"] : [],
+          ...(playNow
+            ? {
+                clientAction: {
+                  type: "play_youtube" as const,
+                  trackId: saved.track.id,
+                  videoId: saved.track.video_id,
+                  title: saved.track.title,
+                  autoplay: true,
+                },
+              }
+            : {}),
+        };
+      }
+
+      if (action === "delete") {
+        const id = String(rawArgs.id ?? "").trim();
+        if (!id) {
+          return { result: { error: "Missing track id." }, mutated: [] };
+        }
+        await runMutation("DELETE FROM youtube_tracks WHERE id = ?", [id]);
+        return { result: { ok: true, id }, mutated: ["youtube"] };
+      }
+
+      if (action === "play") {
+        const trackId =
+          typeof rawArgs.track_id === "string" ? rawArgs.track_id.trim() : "";
+        const url = typeof rawArgs.url === "string" ? rawArgs.url.trim() : "";
+        const titleHint =
+          typeof rawArgs.title === "string" ? rawArgs.title.trim() : "";
+        const query =
+          typeof rawArgs.query === "string" ? rawArgs.query.trim() : "";
+        // Default FALSE: only save to playlist when explicitly requested
+        const saveToPlaylist = rawArgs.save_to_playlist === true;
+
+        if (trackId) {
+          const track = await queryOne<YoutubeTrack>(
+            "SELECT * FROM youtube_tracks WHERE id = ?",
+            [trackId]
+          );
+          if (!track) {
+            return { result: { error: "Track not found." }, mutated: [] };
+          }
+          return {
+            result: { playing: compactTrack(track), source: "playlist" },
             mutated: [],
             clientAction: {
               type: "play_youtube",
-              trackId: savedMatch.id,
-              videoId: savedMatch.video_id,
-              title: savedMatch.title,
+              trackId: track.id,
+              videoId: track.video_id,
+              title: track.title,
               autoplay: true,
             },
           };
         }
 
-        try {
-          const results = await searchYoutubeVideos(query, 3);
-          const top = results[0];
-          if (!top) {
-            return {
-              result: {
-                error: `Không tìm thấy video YouTube nào cho "${query}".`,
-              },
-              mutated: [],
-            };
+        if (url) {
+          const yt = parseYoutubeUrl(url);
+          if (!yt) {
+            return { result: { error: "Invalid YouTube URL." }, mutated: [] };
           }
           if (saveToPlaylist) {
-            const saved = await upsertYoutubeTrack(top.url, top.title);
+            const saved = await upsertYoutubeTrack(url, titleHint);
             if (saved) {
               return {
                 result: {
-                  playing: saved.track,
-                  channel: top.channel,
-                  duration: top.duration,
-                  source: "youtube_search",
-                  savedToPlaylist: true,
+                  playing: compactTrack(saved.track),
+                  saved: true,
                 },
                 mutated: saved.created ? ["youtube"] : [],
                 clientAction: {
@@ -807,36 +761,110 @@ export async function executeAiTool(
               };
             }
           }
+          const finalTitle = titleHint || `YouTube • ${yt.videoId}`;
           return {
             result: {
-              playing: top,
-              source: "youtube_search",
-              savedToPlaylist: false,
+              playing: { title: finalTitle, videoId: yt.videoId },
+              saved: false,
             },
             mutated: [],
             clientAction: {
               type: "play_youtube",
-              videoId: top.videoId,
-              title: top.title,
+              videoId: yt.videoId,
+              title: finalTitle,
               autoplay: true,
             },
           };
-        } catch (err) {
-          return {
-            result: {
-              error: `Không thể tìm nhạc trên YouTube: ${
-                err instanceof Error ? err.message : "Lỗi mạng"
-              }`,
-            },
-            mutated: [],
-          };
         }
+
+        if (query) {
+          const tracks = await queryAll<YoutubeTrack>(
+            "SELECT * FROM youtube_tracks ORDER BY sort_order ASC, created_at ASC"
+          );
+          const qLower = query.toLowerCase();
+          const savedMatch = tracks.find((t) =>
+            t.title.toLowerCase().includes(qLower)
+          );
+          if (savedMatch) {
+            return {
+              result: { playing: compactTrack(savedMatch), source: "playlist" },
+              mutated: [],
+              clientAction: {
+                type: "play_youtube",
+                trackId: savedMatch.id,
+                videoId: savedMatch.video_id,
+                title: savedMatch.title,
+                autoplay: true,
+              },
+            };
+          }
+
+          try {
+            const results = await searchYoutubeVideos(query, 3);
+            const top = results[0];
+            if (!top) {
+              return {
+                result: { error: `No YouTube results for "${query}".` },
+                mutated: [],
+              };
+            }
+            if (saveToPlaylist) {
+              const saved = await upsertYoutubeTrack(top.url, top.title);
+              if (saved) {
+                return {
+                  result: {
+                    playing: compactTrack(saved.track),
+                    channel: top.channel,
+                    saved: true,
+                  },
+                  mutated: saved.created ? ["youtube"] : [],
+                  clientAction: {
+                    type: "play_youtube",
+                    trackId: saved.track.id,
+                    videoId: saved.track.video_id,
+                    title: saved.track.title,
+                    autoplay: true,
+                  },
+                };
+              }
+            }
+            return {
+              result: {
+                playing: {
+                  videoId: top.videoId,
+                  title: top.title,
+                  channel: top.channel,
+                },
+                saved: false,
+              },
+              mutated: [],
+              clientAction: {
+                type: "play_youtube",
+                videoId: top.videoId,
+                title: top.title,
+                autoplay: true,
+              },
+            };
+          } catch (err) {
+            return {
+              result: {
+                error: `YouTube search failed: ${
+                  err instanceof Error ? err.message : "network error"
+                }`,
+              },
+              mutated: [],
+            };
+          }
+        }
+
+        return {
+          result: { error: "Provide track_id, url, or query." },
+          mutated: [],
+        };
       }
 
       return {
-        result: {
-          error: "Cần truyền track_id, url hoặc query để bật nhạc.",
-        },
+        result: { error: `Invalid youtube action: ${action}` },
         mutated: [],
       };
     }

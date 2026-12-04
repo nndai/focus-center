@@ -3,37 +3,169 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { z } from "zod";
-import { buildOwnerSystemPrompt } from "@/lib/ai/system-prompt";
+import {
+  buildOwnerSystemPrompt,
+  GUEST_SYSTEM_PROMPT,
+} from "@/lib/ai/system-prompt";
 import {
   AI_DB_TOOLS,
   executeAiTool,
+  getToolStatusLabel,
   type AiClientAction,
 } from "@/lib/ai/tools";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
 import { queryAll, queryOne, runMutation } from "@/lib/db";
-import { getAppConfig, setSetting } from "@/lib/settings";
-import type { ChatMessage } from "@/lib/types";
+import { getAppConfig, getSetting, setSetting } from "@/lib/settings";
+import type { ChatMessage, MemoryItem } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const TOOL_STATUS_LABELS: Record<string, string> = {
-  get_tasks: "Đang đọc nhiệm vụ",
-  create_tasks: "Đang tạo nhiệm vụ",
-  update_task: "Đang cập nhật nhiệm vụ",
-  delete_task: "Đang xóa nhiệm vụ",
-  carry_unfinished_tasks: "Đang dời nhiệm vụ",
-  get_daily_note: "Đang đọc ghi chú",
-  save_daily_note: "Đang lưu ghi chú",
-  save_memory: "Đang lưu ghi nhớ",
-  delete_memory: "Đang xóa ghi nhớ",
-  get_analytics: "Đang xem thống kê",
-  get_youtube_tracks: "Đang đọc danh sách nhạc",
-  search_youtube_music: "Đang tìm nhạc YouTube",
-  add_youtube_track: "Đang thêm nhạc YouTube",
-  delete_youtube_track: "Đang xóa nhạc YouTube",
-  play_youtube_music: "Đang phát nhạc YouTube",
-};
+const RECENT_HISTORY_WINDOW = 10;
+const SUMMARY_BATCH_THRESHOLD = 6;
+
+interface CachedEpochSummary {
+  upToId: string;
+  summary: string;
+}
+
+/**
+ * Compresses older messages in the current epoch into a concise English rolling summary
+ * and extracts any missed durable user memories (hybrid auto-memory).
+ */
+async function compactHistoryWithSummary(
+  client: OpenAI,
+  model: string,
+  epoch: number,
+  epochRows: ChatMessage[],
+  mutatedSet: Set<string>
+): Promise<{ recentRows: ChatMessage[]; summary: string | null }> {
+  if (epochRows.length <= RECENT_HISTORY_WINDOW) {
+    return { recentRows: epochRows, summary: null };
+  }
+
+  const recentRows = epochRows.slice(-RECENT_HISTORY_WINDOW);
+  const olderRows = epochRows.slice(0, -RECENT_HISTORY_WINDOW);
+  const cacheKey = `chat_summary_epoch_${epoch}`;
+  const cached = await getSetting<CachedEpochSummary | null>(cacheKey, null);
+
+  let unsummarized = olderRows;
+  if (cached?.upToId) {
+    const idx = olderRows.findIndex((m) => m.id === cached.upToId);
+    if (idx !== -1) {
+      unsummarized = olderRows.slice(idx + 1);
+    }
+  }
+
+  const shouldRefresh =
+    (!cached && olderRows.length >= 2) ||
+    unsummarized.length >= SUMMARY_BATCH_THRESHOLD;
+
+  if (!shouldRefresh) {
+    return { recentRows, summary: cached?.summary ?? null };
+  }
+
+  try {
+    const existingMemories = await queryAll<MemoryItem>(
+      "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 20"
+    );
+    const memText =
+      existingMemories.length > 0
+        ? existingMemories
+            .map((m) => `[${m.id}] (${m.category}) ${m.content}`)
+            .join("\n")
+        : "none";
+
+    const transcript = unsummarized
+      .map((m) => `${m.role}: ${m.content.slice(0, 400)}`)
+      .join("\n");
+
+    const prompt = `Compress this conversation into a concise English summary (<=150 words) preserving key context, decisions, and pending topics.
+Also extract ONLY durable user facts (categories: profile, preference, habit, goal) NOT already in EXISTING_MEMORIES. Never extract one-off tasks, daily notes, or chitchat. Use action="update" with existing id if a fact updates/contradicts one.
+
+EXISTING_MEMORIES:
+${memText}
+
+PREVIOUS_SUMMARY:
+${cached?.summary || "none"}
+
+NEW_MESSAGES:
+${transcript}
+
+Return strict JSON only:
+{"summary":"...","memories":[{"action":"save","category":"habit","content":"..."}]}`;
+
+    const resp = await client.chat.completions.create({
+      model,
+      messages: [
+        {
+          role: "system",
+          content: "You are a concise summarizer and memory extractor. Output valid JSON only.",
+        },
+        { role: "user", content: prompt },
+      ],
+    });
+
+    const raw = resp.choices[0]?.message?.content?.trim() ?? "";
+    const jsonText = raw
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "")
+      .trim();
+    const parsed = JSON.parse(jsonText) as {
+      summary?: string;
+      memories?: Array<{
+        action?: string;
+        id?: string;
+        category?: string;
+        content?: string;
+      }>;
+    };
+
+    const nextSummary =
+      typeof parsed.summary === "string" && parsed.summary.trim()
+        ? parsed.summary.trim()
+        : cached?.summary ?? "";
+
+    if (nextSummary) {
+      await setSetting(cacheKey, {
+        upToId: olderRows[olderRows.length - 1].id,
+        summary: nextSummary,
+      });
+    }
+
+    if (Array.isArray(parsed.memories)) {
+      for (const item of parsed.memories.slice(0, 5)) {
+        const content = typeof item.content === "string" ? item.content.trim() : "";
+        if (!content) continue;
+        const category =
+          item.category &&
+          ["profile", "preference", "habit", "goal"].includes(item.category)
+            ? item.category
+            : "general";
+        if (item.action === "update" && typeof item.id === "string" && item.id) {
+          const res = await executeAiTool("memory", {
+            action: "update",
+            id: item.id,
+            category,
+            content,
+          });
+          res.mutated.forEach((m) => mutatedSet.add(m));
+        } else if (item.action === "save") {
+          const res = await executeAiTool("memory", {
+            action: "save",
+            category,
+            content,
+          });
+          res.mutated.forEach((m) => mutatedSet.add(m));
+        }
+      }
+    }
+
+    return { recentRows, summary: nextSummary || cached?.summary || null };
+  } catch {
+    return { recentRows, summary: cached?.summary ?? null };
+  }
+}
 
 const guestRateMap = new Map<string, { date: string; count: number }>();
 
@@ -193,8 +325,7 @@ export async function POST(request: Request) {
               messages: [
                 {
                   role: "system",
-                  content:
-                    "Bạn là trợ lý AI thân thiện trong chế độ dùng thử của Focus Center. Trả lời ngắn gọn bằng tiếng Việt. Lưu ý bạn không có quyền truy cập dữ liệu cá nhân trong chế độ thử.",
+                  content: GUEST_SYSTEM_PROMPT,
                 },
                 ...(parsedBody.guestHistory ?? []).slice(-6),
                 { role: "user", content: parsedBody.message },
@@ -269,19 +400,30 @@ export async function POST(request: Request) {
             apiKey: config.ai.apiKey,
           });
 
-          const historyRows = await queryAll<ChatMessage>(
+          const epochRows = await queryAll<ChatMessage>(
             `SELECT * FROM (
                SELECT * FROM chat_messages
                WHERE context_epoch = ?
-               ORDER BY created_at DESC LIMIT 30
+               ORDER BY created_at DESC LIMIT 60
              ) ORDER BY created_at ASC`,
             [epoch]
           );
 
-          const systemPrompt = await buildOwnerSystemPrompt(config.ownerName);
+          const { recentRows, summary } = await compactHistoryWithSummary(
+            client,
+            config.ai.model,
+            epoch,
+            epochRows,
+            mutatedSet
+          );
+
+          const systemPrompt = await buildOwnerSystemPrompt(
+            config.ownerName,
+            summary
+          );
           const messages: ChatCompletionMessageParam[] = [
             { role: "system", content: systemPrompt },
-            ...historyRows.map((m) => ({
+            ...recentRows.map((m) => ({
               role: m.role,
               content: m.content,
             })),
@@ -302,21 +444,19 @@ export async function POST(request: Request) {
             if (choice.tool_calls && choice.tool_calls.length > 0) {
               messages.push(choice);
               for (const tc of choice.tool_calls) {
-                controller.enqueue(
-                  sseEncode({
-                    type: "tool",
-                    name: tc.function.name,
-                    label:
-                      TOOL_STATUS_LABELS[tc.function.name] ??
-                      `Đang chạy ${tc.function.name}`,
-                  })
-                );
                 let args: Record<string, unknown> = {};
                 try {
                   args = JSON.parse(tc.function.arguments || "{}");
                 } catch {
                   args = {};
                 }
+                controller.enqueue(
+                  sseEncode({
+                    type: "tool",
+                    name: tc.function.name,
+                    label: getToolStatusLabel(tc.function.name, args),
+                  })
+                );
                 const { result, mutated, clientAction: nextAction } =
                   await executeAiTool(tc.function.name, args);
                 mutated.forEach((m) => mutatedSet.add(m));

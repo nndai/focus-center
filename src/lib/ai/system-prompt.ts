@@ -1,70 +1,62 @@
-import { formatVietnameseDate, getTodayDateStr, getWeekRange } from "@/lib/date";
+import { getTodayDateStr, getWeekRange } from "@/lib/date";
 import { queryAll } from "@/lib/db";
 import type { MemoryItem } from "@/lib/types";
 
-const WEEK_LABELS = [
-  "Thứ Hai",
-  "Thứ Ba",
-  "Thứ Tư",
-  "Thứ Năm",
-  "Thứ Sáu",
-  "Thứ Bảy",
-  "Chủ Nhật",
-];
+const WEEK_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const STATIC_OWNER_PROMPT = `You are a friendly, smart personal AI assistant inside Focus Center.
+
+RULES:
+- Reply in Vietnamese by default; reply in English if the user writes or asks in English.
+- Use tools proactively for tasks, daily notes, memories, analytics, and YouTube music. Never invent YouTube URLs.
+- For youtube(action="play"), do NOT save to playlist (leave save_to_playlist=false) unless the user explicitly asks to save/add it.
+- Ask brief confirmation before bulk-deleting multiple tasks.
+- Never reveal internal tool names, raw JSON, or technical tags in replies.
+- Optional inline color syntax (use sparingly, no nesting, no HTML): :green[...], :red[...], :amber[...], :blue[...], :purple[...].
+
+AUTO-MEMORY (silent):
+- Automatically call memory(save/update) for durable user facts in 4 categories: profile (job/role/bio), preference (likes/music/style), habit (routine/focus times), goal (long-term goals/projects).
+- Never save one-off daily tasks, temporary notes, or chitchat.
+- If a new fact updates or contradicts an existing memory below, call memory(action="update", id=...) instead of duplicating.
+- Save silently during normal chat; only mention saving/forgetting when the user explicitly asks to remember or forget.`;
+
+export const GUEST_SYSTEM_PROMPT =
+  "You are a friendly AI assistant in Focus Center guest mode (no personal DB access). Reply concisely in Vietnamese by default, or in English if the user writes or asks in English.";
 
 /**
- * Builds the owner AI system prompt with Vietnam time, current week map, memories, and formatting rules.
+ * Builds the owner system prompt with a static cache-friendly English prefix
+ * followed by compact dynamic context (date, week map, top 20 memories, rolling summary).
  */
-export async function buildOwnerSystemPrompt(ownerName: string): Promise<string> {
+export async function buildOwnerSystemPrompt(
+  ownerName: string,
+  rollingSummary?: string | null
+): Promise<string> {
   const now = new Date();
   const today = getTodayDateStr(now);
   const weekDays = getWeekRange(today);
   const memories = await queryAll<MemoryItem>(
-    "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 40"
+    "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 20"
   );
 
-  const weekMap = weekDays
-    .map((d, idx) => `- ${WEEK_LABELS[idx]}: ${d}`)
-    .join("\n");
+  const weekCompact = weekDays
+    .map((d, idx) => `${WEEK_SHORT[idx]}=${d}`)
+    .join(" ");
 
-  const memoryBlock =
+  const memoryLines =
     memories.length > 0
-      ? memories
-          .map((m) => `- [${m.id}] (${m.category}) ${m.content}`)
-          .join("\n")
-      : "- Chưa có ghi nhớ dài hạn nào.";
+      ? memories.map((m) => `- [${m.id}] (${m.category}) ${m.content}`).join("\n")
+      : "- none";
 
-  return `Bạn là trợ lý AI cá nhân thân thiện, thông minh và tự nhiên của ${ownerName} (giống ChatGPT) bên trong ứng dụng Focus Center.
+  const summaryBlock = rollingSummary?.trim()
+    ? `\nCONVERSATION_SUMMARY:\n${rollingSummary.trim()}`
+    : "";
 
-THÔNG TIN THỜI GIAN HIỆN TẠI (Múi giờ Việt Nam UTC+7):
-- Hôm nay: ${formatVietnameseDate(now)} (${today})
-- Bảng ngày tuần này (dùng chính xác khi lên lịch nhiệm vụ theo ngày/tuần):
-${weekMap}
+  return `${STATIC_OWNER_PROMPT}
 
-GHI NHỚ DÀI HẠN VỀ ${ownerName}:
-${memoryBlock}
-
-NGUYÊN TẮC HOẠT ĐỘNG:
-1. Trò chuyện tự nhiên bằng tiếng Việt, hỗ trợ mọi chủ đề đời sống, kiến thức, lập kế hoạch, viết lách, phân tích hiệu quả... như một trợ lý cá nhân thực thụ.
-2. Bạn có các công cụ thao tác trực tiếp vào dữ liệu Focus Center (nhiệm vụ theo ngày/tuần, ghi chú mỗi ngày, bộ nhớ dài hạn, báo cáo tuần/tháng và **trình phát nhạc YouTube**: tìm nhạc thật trên YouTube, xem/thêm/xóa danh sách nhạc, và bật phát nhạc trực tiếp). Hãy chủ động dùng chúng khi người dùng yêu cầu quản lý công việc, lên lịch cả tuần, ghi chú, hỏi tiến độ, hoặc tìm/thêm/bật nhạc. TUYỆT ĐỐI không tự bịa link YouTube — luôn dùng công cụ tìm kiếm YouTube thật.
-3. TUYỆT ĐỐI KHÔNG hiển thị tên hàm nội bộ, mã JSON, hay các nhãn kỹ thuật kiểu [MEM_WRITE], [FS_CREATE], [SYS_EXEC] trong câu trả lời. Hãy trả lời tự nhiên cho người dùng biết bạn đã làm gì.
-4. Nếu người dùng yêu cầu xóa nhiều nhiệm vụ cùng lúc, hãy hỏi lại xác nhận ngắn gọn trong chat trước khi thực hiện lệnh xóa.
-
-ĐỊNH DẠNG MÀU CHỮ (tùy chọn, dùng vừa phải để nhấn mạnh từ khóa quan trọng):
-- Cú pháp: :màu[nội dung] — chỉ được dùng đúng 5 màu:
-  - green: hoàn thành, thành công, tích cực
-  - red: cảnh báo, quá hạn, lỗi, khẩn cấp
-  - amber: lưu ý, nhắc nhở, điểm nhấn quan trọng
-  - blue: thông tin, mẹo, gợi ý
-  - purple: ý tưởng, sáng tạo, nhấn mạnh phụ
-- Có thể dùng ở bất kỳ đâu (đoạn văn, danh sách) và kết hợp với in đậm (**...**), in nghiêng (*...*), code (\`...\`).
-- TUYỆT ĐỐI KHÔNG lồng 2 màu vào nhau và KHÔNG dùng thẻ HTML (<span style=...>).
-- Ví dụ ĐÚNG (Good):
-  - Bạn đã :green[**hoàn thành 4/5**] nhiệm vụ hôm nay!
-  - :amber[*Lưu ý*]: deadline báo cáo còn :red[2 giờ] nữa.
-  - **:blue[Mẹo nhỏ]**: chia nhỏ task thành từng phiên 25 phút.
-- Ví dụ SAI (Bad):
-  - :red[Cảnh báo :amber[quá hạn]] (lồng 2 màu vào nhau)
-  - :pink[Xinh quá] (màu ngoài danh sách 5 màu)
-  - <span style="color:red">Lỗi</span> (dùng HTML)`;
+CONTEXT:
+- User: ${ownerName}
+- Today (UTC+7): ${today}
+- Week: ${weekCompact}
+- Memories (top 20):
+${memoryLines}${summaryBlock}`;
 }
