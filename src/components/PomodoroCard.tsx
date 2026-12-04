@@ -45,6 +45,7 @@ function playGentleChime() {
 export function PomodoroCard() {
   const { locale, t } = useI18n();
   const {
+    ready,
     todayDate,
     pomodoroConfig,
     todayFocusCount,
@@ -53,8 +54,11 @@ export function PomodoroCard() {
   } = useFocus();
 
   const [slogan, setSlogan] = useState<{ en: string; vi: string } | null>(null);
+  const [isSloganMultiline, setIsSloganMultiline] = useState(false);
+  const sloganRef = useRef<HTMLParagraphElement | null>(null);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
     fetch(`/api/slogan?date=${encodeURIComponent(todayDate)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -67,13 +71,27 @@ export function PomodoroCard() {
     return () => {
       active = false;
     };
-  }, [todayDate]);
+  }, [ready, todayDate]);
 
   const [mode, setMode] = useState<"focus" | "break">("focus");
   const [running, setRunning] = useState(false);
   const [remainingSec, setRemainingSec] = useState(
     pomodoroConfig.focusMinutes * 60
   );
+
+  useEffect(() => {
+    const el = sloganRef.current;
+    if (!el) return;
+    const checkWrap = () => {
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 18;
+      setIsSloganMultiline(el.offsetHeight > lineHeight * 1.5);
+    };
+    checkWrap();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(checkWrap);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [slogan, locale]);
 
   const targetEndAtRef = useRef<number | null>(null);
   const startedAtRef = useRef<string>(new Date().toISOString());
@@ -339,8 +357,15 @@ export function PomodoroCard() {
             )}
           </div>
         </div>
-        <div className="flex items-center justify-center pt-1 mt-2 text-center">
-          <p className="text-[13px] italic font-normal text-dark-on-surface leading-snug">
+        <div
+          className={`flex items-center justify-center text-center ${
+            isSloganMultiline ? "-mb-2" : "pt-1 mt-2"
+          }`}
+        >
+          <p
+            ref={sloganRef}
+            className="text-[13px] italic font-normal text-dark-on-surface leading-[1.4]"
+          >
             <span className="font-bold not-italic text-dark-primary mr-0.5">&ldquo;</span>
             {slogan ? slogan[locale] : t.pomodoro.sloganLoading}
             <span className="font-bold not-italic text-dark-primary ml-0.5">&rdquo;</span>

@@ -970,6 +970,7 @@ export function AiChatCard() {
               e.target.style.height = `${Math.min(96, e.target.scrollHeight)}px`;
             }}
             onKeyDown={handleKeyDown}
+            spellCheck={!/[\u00C0-\u024F\u1E00-\u1EFF]/.test(input)}
             placeholder={t.chat.inputPlaceholder}
             className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-5 text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
           />

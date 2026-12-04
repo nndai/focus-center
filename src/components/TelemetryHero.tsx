@@ -73,7 +73,7 @@ export function TelemetryHero() {
       .then((d) => {
         if (active && d) setWeather(d);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -97,10 +97,10 @@ export function TelemetryHero() {
     greeting.icon === "sunrise"
       ? Sunrise
       : greeting.icon === "sun"
-      ? Sun
-      : greeting.icon === "sunset"
-      ? Sunset
-      : Moon;
+        ? Sun
+        : greeting.icon === "sunset"
+          ? Sunset
+          : Moon;
 
   return (
     <section className="relative md:col-span-2 bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2.5">

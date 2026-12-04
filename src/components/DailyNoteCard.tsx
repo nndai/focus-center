@@ -11,7 +11,7 @@ import { useI18n } from "@/lib/i18n";
  * Auto-saving daily markdown/plain note card synced with the active selected date.
  */
 export function DailyNoteCard() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { authMode, todayDate, noteRefreshTick } = useFocus();
   const [noteDate, setNoteDate] = useState(todayDate);
   const [content, setContent] = useState("");
@@ -135,6 +135,7 @@ export function DailyNoteCard() {
         rows={8}
         value={content}
         onChange={(e) => handleChange(e.target.value)}
+        spellCheck={!/[\u00C0-\u024F\u1E00-\u1EFF]/.test(content)}
         placeholder={t.notes.placeholder}
         className="w-full h-52 resize-none rounded-md bg-dark-surface-container border border-dark-outline-variant p-2.5 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:ring-1 focus:ring-dark-primary/40 focus:outline-none transition-colors custom-scroll"
       />

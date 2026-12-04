@@ -11,52 +11,36 @@ export interface DailySlogan {
 
 const FALLBACK_SLOGANS: Array<{ en: string; vi: string }> = [
   {
-    en: "Ship small, think clear, let deep work compound.",
-    vi: "Làm gọn từng bước, giữ đầu óc sáng, để tập trung sâu tích lũy.",
+    en: "You do not rise to the level of your goals. You fall to the level of your systems. — James Clear",
+    vi: "Bạn không vươn tới tầm mục tiêu, mà rơi xuống tầm hệ thống thói quen của mình. — James Clear",
   },
   {
-    en: "One clean commit at a time beats ten unfinished plans.",
-    vi: "Một commit chỉn chu đáng giá hơn mười kế hoạch dang dở.",
+    en: "The impediment to action advances action. What stands in the way becomes the way. — Marcus Aurelius",
+    vi: "Trở ngại của hành động lại thúc đẩy hành động. Điều cản đường chính là con đường. — Marcus Aurelius",
   },
   {
-    en: "Protect your focus block like production uptime.",
-    vi: "Bảo vệ giờ tập trung như bảo vệ uptime production.",
+    en: "We suffer more often in imagination than in reality. — Seneca",
+    vi: "Chúng ta thường đau khổ trong trí tưởng tượng nhiều hơn ngoài đời thực. — Seneca",
   },
   {
-    en: "Simplicity is the highest form of engineering discipline.",
-    vi: "Sự tối giản là đỉnh cao của kỷ luật kỹ thuật.",
+    en: "We are what we repeatedly do. Excellence, then, is not an act, but a habit. — Will Durant",
+    vi: "Chúng ta là những gì mình lặp đi lặp lại. Sự xuất sắc là một thói quen, không phải hành động nhất thời. — Will Durant",
   },
   {
-    en: "Solve the root cause, not the noisy symptom.",
-    vi: "Giải quyết tận gốc vấn đề, đừng chỉ vá triệu chứng.",
+    en: "A journey of a thousand miles begins with a single step. — Lao Tzu",
+    vi: "Hành trình vạn dặm bắt đầu từ một bước chân. — Lão Tử",
   },
   {
-    en: "Progress comes from rhythm, not frantic sprints.",
-    vi: "Tiến bộ đến từ nhịp độ bền bỉ, không phải chạy nước rút vội vã.",
+    en: "It is not that we have a short time to live, but that we waste a lot of it. — Seneca",
+    vi: "Không phải chúng ta có ít thời gian để sống, mà là chúng ta lãng phí quá nhiều. — Seneca",
   },
   {
-    en: "Write code your future self will thank you for.",
-    vi: "Viết những dòng code khiến chính bạn tương lai phải cảm ơn.",
+    en: "Focus is a matter of deciding what things you are not going to do. — John Carmack",
+    vi: "Tập trung là việc quyết định những điều bạn sẽ không làm. — John Carmack",
   },
   {
-    en: "Quiet the noise, finish the one thing that matters.",
-    vi: "Tắt bớt ồn ào, làm trọn vẹn một việc quan trọng nhất.",
-  },
-  {
-    en: "Consistency turns late-night ideas into lasting systems.",
-    vi: "Sự kiên trì biến ý tưởng đêm khuya thành hệ thống bền vững.",
-  },
-  {
-    en: "Rest is part of the build pipeline, not a bug.",
-    vi: "Nghỉ ngơi là một phần của pipeline, không phải lỗi.",
-  },
-  {
-    en: "Clarity before speed; correctness before cleverness.",
-    vi: "Rõ ràng trước khi nhanh; đúng đắn trước khi cầu kỳ.",
-  },
-  {
-    en: "Every focused hour today buys freedom tomorrow.",
-    vi: "Mỗi giờ tập trung hôm nay mua thêm sự thảnh thơi ngày mai.",
+    en: "He who has a why to live can bear almost any how. — Friedrich Nietzsche",
+    vi: "Người có lý do để sống có thể chịu đựng hầu hết mọi nghịch cảnh. — Friedrich Nietzsche",
   },
 ];
 
@@ -121,16 +105,16 @@ export async function getDailySlogan(dateStr: string): Promise<DailySlogan> {
 
       const resp = await client.chat.completions.create({
         model: aiCfg.model,
-        max_tokens: 120,
+        max_tokens: 160,
         messages: [
           {
             role: "system",
             content:
-              "Generate one concise, meaningful daily focus slogan for a software engineer. Return strict JSON only: {\"en\":\"...\",\"vi\":\"...\"}. Max 14 words per language, no emojis, no surrounding quotes.",
+              "Select a real, famous, meaningful quote from a well-known book, philosopher, or thinker that inspires daily motivation, wisdom, or discipline (never invent a quote). Include the author's name at the end (e.g. 'Quote text — Author'). Max 20 English words for the quote itself, with a natural Vietnamese translation. Return strict JSON only: {\"en\":\"...\",\"vi\":\"...\"}. No emojis, no surrounding quotes.",
           },
           {
             role: "user",
-            content: `Date: ${dateStr}. Give a fresh, grounded motto about deep focus, craftsmanship, and steady progress.`,
+            content: `Date: ${dateStr}. Pick one timeless, inspiring quote from a real book or thinker for today.`,
           },
         ],
       });
@@ -143,9 +127,9 @@ export async function getDailySlogan(dateStr: string): Promise<DailySlogan> {
       const parsed = JSON.parse(jsonText) as { en?: unknown; vi?: unknown };
 
       const en =
-        typeof parsed.en === "string" ? parsed.en.trim().slice(0, 140) : "";
+        typeof parsed.en === "string" ? parsed.en.trim().slice(0, 220) : "";
       const vi =
-        typeof parsed.vi === "string" ? parsed.vi.trim().slice(0, 140) : "";
+        typeof parsed.vi === "string" ? parsed.vi.trim().slice(0, 220) : "";
 
       if (!en || !vi) {
         return getFallbackSlogan(dateStr);
