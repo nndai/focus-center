@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
+import { useI18n } from "@/lib/i18n";
 import type { ChatMessage } from "@/lib/types";
 
 const INLINE_COLOR_CLASSES: Record<string, string> = {
@@ -433,6 +434,7 @@ export function AiChatCard() {
     triggerYoutubePlay,
     bumpNoteRefresh,
   } = useFocus();
+  const { locale, t } = useI18n();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [contextEpoch, setContextEpoch] = useState(1);
@@ -523,6 +525,7 @@ export function AiChatCard() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             message: text,
+            locale,
             ...(authMode === "guest"
               ? {
                 guestHistory: nextMessages
@@ -539,7 +542,7 @@ export function AiChatCard() {
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          setErrorMsg(err.error || "Không thể gửi tin nhắn.");
+          setErrorMsg(err.error || t.chat.connectionError);
           setStreaming(false);
           return;
         }
@@ -586,7 +589,7 @@ export function AiChatCard() {
               };
               if (evt.type === "tool") {
                 setActiveToolLabel(
-                  evt.label || (evt.name ? `Đang chạy ${evt.name}` : "Đang xử lý công cụ")
+                  evt.label || (evt.name ? evt.name : t.chat.thinking)
                 );
               } else if (evt.type === "delta" && evt.content) {
                 setActiveToolLabel(null);
@@ -643,7 +646,7 @@ export function AiChatCard() {
           }
         }
       } catch {
-        setErrorMsg("Mất kết nối tới Trợ lý AI.");
+        setErrorMsg(t.chat.connectionError);
       } finally {
         setStreaming(false);
         setStreamingText("");
@@ -654,10 +657,13 @@ export function AiChatCard() {
       authMode,
       bumpNoteRefresh,
       contextEpoch,
+      locale,
       messages,
       refreshTasks,
       refreshYoutube,
       streaming,
+      t.chat.connectionError,
+      t.chat.thinking,
       triggerYoutubePlay,
     ]
   );
@@ -740,7 +746,7 @@ export function AiChatCard() {
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
               <h2 className="font-mono text-[11px] font-medium uppercase text-dark-on-surface">
-                TRỢ LÝ AI
+                {t.chat.title}
               </h2>
               <span
                 className={`w-1.5 h-1.5 rounded-full bg-success shrink-0 ${streaming ? "animate-pulse" : ""
@@ -749,8 +755,8 @@ export function AiChatCard() {
             </div>
             <p className="font-mono text-[10px] text-dark-outline truncate">
               {authMode === "owner"
-                ? `${displayedTodayDone}/${displayedTodayTotal} việc hôm nay • ${memoryCount} ghi nhớ`
-                : `Chế độ thử • còn ${guestRemaining} lượt hôm nay`}
+                ? t.chat.ownerStats(displayedTodayDone, displayedTodayTotal, memoryCount)
+                : t.chat.guestStats(guestRemaining)}
             </p>
           </div>
         </div>
@@ -759,7 +765,7 @@ export function AiChatCard() {
           type="button"
           onClick={handleResetContext}
           disabled={resetStatus === "busy" || streaming}
-          title="Làm mới ngữ cảnh hội thoại (vẫn giữ lịch sử cũ)"
+          title={t.chat.resetTitle}
           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] transition-colors shrink-0 disabled:opacity-60 ${
             resetStatus === "done"
               ? "bg-success/15 border border-success/45 text-success font-medium"
@@ -769,7 +775,7 @@ export function AiChatCard() {
           {resetStatus === "done" ? (
             <>
               <Check className="w-3 h-3" />
-              <span>Đã làm mới</span>
+              <span>{t.chat.resetDone}</span>
             </>
           ) : (
             <>
@@ -778,7 +784,7 @@ export function AiChatCard() {
                   resetStatus === "busy" ? "animate-spin" : ""
                 }`}
               />
-              <span>Làm mới ngữ cảnh</span>
+              <span>{t.chat.resetBtn}</span>
             </>
           )}
         </button>
@@ -796,26 +802,26 @@ export function AiChatCard() {
             </div>
             <div>
               <p className="text-sm font-medium text-dark-on-surface">
-                Chào bạn! Bạn cần mình giúp gì hôm nay?
+                {t.chat.welcomeTitle}
               </p>
               <p className="text-xs text-dark-on-surface-variant mt-1">
-                Hỏi đáp, quản lý nhiệm vụ, đọc ghi chú hoặc bật nhạc tập trung.
+                {t.chat.welcomeSubtitle}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               {[
                 {
-                  text: "Tóm tắt việc cần làm hôm nay",
+                  text: t.chat.suggestions[0],
                   icon: ListChecks,
                   iconCls: "text-sky-600 dark:text-sky-400",
                 },
                 {
-                  text: "Đọc ghi chú hôm nay",
+                  text: t.chat.suggestions[1],
                   icon: StickyNote,
                   iconCls: "text-amber-600 dark:text-amber-300",
                 },
                 {
-                  text: "Lên lịch tập trung buổi chiều",
+                  text: t.chat.suggestions[2],
                   icon: Sparkles,
                   iconCls: "text-violet-600 dark:text-violet-400",
                 },
@@ -872,11 +878,10 @@ export function AiChatCard() {
                       </div>
                       <div className="flex flex-col justify-center gap-0.5 min-w-0">
                         <span className="text-xs font-semibold text-rose-700 dark:text-rose-300 leading-tight">
-                          Không thể kết nối AI Provider
+                          {t.chat.providerErrorTitle}
                         </span>
                         <p className="text-xs text-rose-600 dark:text-rose-200/85 leading-snug break-words">
-                          {providerErr.detail ||
-                            "Vui lòng kiểm tra cấu hình hoặc kết nối mạng."}
+                          {providerErr.detail || t.chat.providerErrorFallback}
                         </p>
                       </div>
                     </div>
@@ -899,7 +904,7 @@ export function AiChatCard() {
             <div className="flex items-center gap-2 my-1">
               <div className="flex-1 h-px bg-dark-primary/35" />
               <span className="font-mono text-[10px] text-dark-primary">
-                Ngữ cảnh mới
+                {t.chat.newContextDivider}
               </span>
               <div className="flex-1 h-px bg-dark-primary/35" />
             </div>
@@ -923,7 +928,7 @@ export function AiChatCard() {
                   <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 animate-pulse shrink-0" />
                 )}
                 <span className="text-xs font-medium leading-none ai-shimmer-text">
-                  {activeToolLabel ?? "Đang suy nghĩ"}
+                  {activeToolLabel ?? t.chat.thinking}
                 </span>
                 <AiThinkingDots />
               </>
@@ -941,7 +946,7 @@ export function AiChatCard() {
           <button
             type="button"
             onClick={() => setErrorMsg(null)}
-            aria-label="Đóng thông báo lỗi"
+            aria-label={t.chat.closeErrorAria}
             className="p-1 rounded text-rose-600 dark:text-rose-300/80 hover:text-rose-800 dark:hover:text-rose-100 hover:bg-rose-500/20 transition-colors shrink-0 flex items-center justify-center"
           >
             <X className="w-3.5 h-3.5" />
@@ -965,13 +970,13 @@ export function AiChatCard() {
               e.target.style.height = `${Math.min(96, e.target.scrollHeight)}px`;
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Nhắn tin cho trợ lý AI..."
+            placeholder={t.chat.inputPlaceholder}
             className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-5 text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
           />
           <button
             type="submit"
             disabled={streaming || !input.trim()}
-            aria-label="Gửi tin nhắn"
+            aria-label={t.chat.sendAria}
             className="w-8 h-8 rounded btn-primary flex items-center justify-center disabled:opacity-40 disabled:shadow-none transition-colors shrink-0"
           >
             <ArrowUp className="w-4 h-4" />

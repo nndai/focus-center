@@ -5,16 +5,18 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import { addDays } from "@/lib/date";
 import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Auto-saving daily markdown/plain note card synced with the active selected date.
  */
 export function DailyNoteCard() {
+  const { t } = useI18n();
   const { authMode, todayDate, noteRefreshTick } = useFocus();
   const [noteDate, setNoteDate] = useState(todayDate);
   const [content, setContent] = useState("");
-  const [saveStatus, setSaveStatus] = useState<"ĐÃ LƯU" | "ĐANG LƯU..." | "LỖI">(
-    "ĐÃ LƯU"
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
+    "saved"
   );
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedDateRef = useRef<string>("");
@@ -29,15 +31,15 @@ export function DailyNoteCard() {
         .then((d) => {
           if (!active || !d?.note) return;
           setContent(d.note.content ?? "");
-          setSaveStatus("ĐÃ LƯU");
+          setSaveStatus("saved");
         })
         .catch(() => {
-          if (active) setSaveStatus("LỖI");
+          if (active) setSaveStatus("error");
         });
     } else {
       const store = loadGuestStore();
       setContent(store.notes[noteDate]?.content ?? "");
-      setSaveStatus("ĐÃ LƯU");
+      setSaveStatus("saved");
     }
 
     return () => {
@@ -47,7 +49,7 @@ export function DailyNoteCard() {
 
   function handleChange(nextVal: string) {
     setContent(nextVal);
-    setSaveStatus("ĐANG LƯU...");
+    setSaveStatus("saving");
     const targetDate = noteDate;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -59,9 +61,9 @@ export function DailyNoteCard() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ note_date: targetDate, content: nextVal }),
           });
-          setSaveStatus(res.ok ? "ĐÃ LƯU" : "LỖI");
+          setSaveStatus(res.ok ? "saved" : "error");
         } catch {
-          setSaveStatus("LỖI");
+          setSaveStatus("error");
         }
       } else {
         const store = loadGuestStore();
@@ -72,7 +74,7 @@ export function DailyNoteCard() {
           updated_at: new Date().toISOString(),
         };
         saveGuestStore(store);
-        setSaveStatus("ĐÃ LƯU");
+        setSaveStatus("saved");
       }
     }, 500);
   }
@@ -85,13 +87,13 @@ export function DailyNoteCard() {
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-            GHI CHÚ
+            {t.notes.title}
           </h2>
           <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => setNoteDate(addDays(noteDate, -1))}
-              aria-label="Ghi chú ngày trước"
+              aria-label={t.notes.prevDayAria}
               className="w-5 h-5 rounded btn-icon flex items-center justify-center"
             >
               <ChevronLeft className="w-3 h-3" />
@@ -104,12 +106,12 @@ export function DailyNoteCard() {
                   : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
                 }`}
             >
-              {isToday ? "HÔM NAY" : shortDate}
+              {isToday ? t.common.today : shortDate}
             </button>
             <button
               type="button"
               onClick={() => setNoteDate(addDays(noteDate, 1))}
-              aria-label="Ghi chú ngày sau"
+              aria-label={t.notes.nextDayAria}
               className="w-5 h-5 rounded btn-icon flex items-center justify-center"
             >
               <ChevronRight className="w-3 h-3" />
@@ -118,14 +120,14 @@ export function DailyNoteCard() {
         </div>
 
         <span
-          className={`font-mono text-[11px] ${saveStatus === "ĐÃ LƯU"
+          className={`font-mono text-[11px] ${saveStatus === "saved"
               ? "text-success"
-              : saveStatus === "LỖI"
+              : saveStatus === "error"
                 ? "text-red-400"
                 : "text-dark-tertiary"
             }`}
         >
-          {saveStatus}
+          {t.notes[saveStatus]}
         </span>
       </header>
 
@@ -133,7 +135,7 @@ export function DailyNoteCard() {
         rows={8}
         value={content}
         onChange={(e) => handleChange(e.target.value)}
-        placeholder="Ghi chú nhanh cho ngày hôm nay..."
+        placeholder={t.notes.placeholder}
         className="w-full h-52 resize-none rounded-md bg-dark-surface-container border border-dark-outline-variant p-2.5 text-xs leading-relaxed text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:ring-1 focus:ring-dark-primary/40 focus:outline-none transition-colors custom-scroll"
       />
     </section>

@@ -25,6 +25,7 @@ import {
 } from "@/lib/db";
 import { getAppConfig } from "@/lib/settings";
 import type { MemoryItem, Task, YoutubeTrack } from "@/lib/types";
+import type { Locale } from "@/lib/i18n/types";
 import { parseYoutubeUrl, searchYoutubeVideos } from "@/lib/youtube";
 
 const MAX_MEMORY_CHARS = 200;
@@ -182,33 +183,62 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
 
 export function getToolStatusLabel(
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  locale: Locale = "en"
 ): string {
   const action = typeof args.action === "string" ? args.action : "";
+  if (locale === "vi") {
+    switch (name) {
+      case "tasks":
+        if (action === "create") return "Đang tạo nhiệm vụ";
+        if (action === "update") return "Đang cập nhật nhiệm vụ";
+        if (action === "delete") return "Đang xóa nhiệm vụ";
+        if (action === "carry") return "Đang dời nhiệm vụ";
+        return "Đang đọc nhiệm vụ";
+      case "notes":
+        return action === "save" ? "Đang lưu ghi chú" : "Đang đọc ghi chú";
+      case "memory":
+        if (action === "save") return "Đang lưu ghi nhớ";
+        if (action === "update") return "Đang cập nhật ghi nhớ";
+        if (action === "delete") return "Đang xóa ghi nhớ";
+        return "Đang đọc ghi nhớ";
+      case "analytics":
+        return "Đang xem thống kê";
+      case "youtube":
+        if (action === "search") return "Đang tìm nhạc YouTube";
+        if (action === "play") return "Đang phát nhạc YouTube";
+        if (action === "add") return "Đang thêm nhạc YouTube";
+        if (action === "delete") return "Đang xóa nhạc YouTube";
+        return "Đang đọc danh sách nhạc";
+      default:
+        return `Đang chạy ${name}`;
+    }
+  }
+
   switch (name) {
     case "tasks":
-      if (action === "create") return "Đang tạo nhiệm vụ";
-      if (action === "update") return "Đang cập nhật nhiệm vụ";
-      if (action === "delete") return "Đang xóa nhiệm vụ";
-      if (action === "carry") return "Đang dời nhiệm vụ";
-      return "Đang đọc nhiệm vụ";
+      if (action === "create") return "Creating tasks";
+      if (action === "update") return "Updating task";
+      if (action === "delete") return "Deleting tasks";
+      if (action === "carry") return "Moving tasks";
+      return "Reading tasks";
     case "notes":
-      return action === "save" ? "Đang lưu ghi chú" : "Đang đọc ghi chú";
+      return action === "save" ? "Saving notes" : "Reading notes";
     case "memory":
-      if (action === "save") return "Đang lưu ghi nhớ";
-      if (action === "update") return "Đang cập nhật ghi nhớ";
-      if (action === "delete") return "Đang xóa ghi nhớ";
-      return "Đang đọc ghi nhớ";
+      if (action === "save") return "Saving memory";
+      if (action === "update") return "Updating memory";
+      if (action === "delete") return "Deleting memory";
+      return "Reading memories";
     case "analytics":
-      return "Đang xem thống kê";
+      return "Checking analytics";
     case "youtube":
-      if (action === "search") return "Đang tìm nhạc YouTube";
-      if (action === "play") return "Đang phát nhạc YouTube";
-      if (action === "add") return "Đang thêm nhạc YouTube";
-      if (action === "delete") return "Đang xóa nhạc YouTube";
-      return "Đang đọc danh sách nhạc";
+      if (action === "search") return "Searching YouTube";
+      if (action === "play") return "Playing YouTube track";
+      if (action === "add") return "Adding YouTube track";
+      if (action === "delete") return "Removing YouTube track";
+      return "Reading playlist";
     default:
-      return `Đang chạy ${name}`;
+      return `Running ${name}`;
   }
 }
 

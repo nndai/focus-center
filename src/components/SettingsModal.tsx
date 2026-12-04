@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { LogOut, Moon, RotateCcw, Sun, Unlock, X } from "lucide-react";
+import { Languages, LogOut, Moon, RotateCcw, Sun, Unlock, X } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
+import { useI18n } from "@/lib/i18n";
 import {
   ACCENT_PRESETS,
   applyThemeToDom,
@@ -23,6 +24,7 @@ const CITY_PRESETS = [
  * Settings modal for owner authentication, profile name, weather location, Pomodoro durations, and AI config.
  */
 export function SettingsModal() {
+  const { locale, setLocale, t } = useI18n();
   const {
     settingsOpen,
     setSettingsOpen,
@@ -110,9 +112,9 @@ export function SettingsModal() {
     });
     setSaveBusy(false);
     if (res.ok) {
-      setSaveMsg("Đã lưu cài đặt thành công.");
+      setSaveMsg(t.settings.savedMsg);
     } else {
-      setSaveMsg(res.error ?? "Lỗi khi lưu cài đặt.");
+      setSaveMsg(res.error ?? t.settings.saveError);
     }
   }
 
@@ -128,30 +130,30 @@ export function SettingsModal() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-headline text-lg font-semibold text-dark-on-surface">
-              Cài đặt &amp; Quyền truy cập
+              {t.settings.title}
             </h2>
             <p className="text-xs text-dark-outline">
-              Phím tắt mở nhanh: Ctrl + ,
+              {t.settings.shortcutHint}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setSettingsOpen(false)}
-            aria-label="Đóng cài đặt"
+            aria-label={t.settings.closeAria}
             className="w-8 h-8 rounded btn-icon flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Theme & Accent Color Card */}
+        {/* Theme, Language & Accent Color Card */}
         <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs uppercase text-dark-outline">
-              GIAO DIỆN &amp; MÀU SẮC
+              {t.settings.appearanceTitle}
             </span>
             <span className="font-mono text-[11px] text-dark-outline">
-              {themeMode === "light" ? "Sáng" : "Tối"}
+              {themeMode === "light" ? t.settings.lightMode : t.settings.darkMode}
             </span>
           </div>
 
@@ -166,7 +168,7 @@ export function SettingsModal() {
               }`}
             >
               <Moon className="w-3.5 h-3.5" />
-              <span>Chế độ Tối</span>
+              <span>{t.settings.darkMode}</span>
             </button>
             <button
               type="button"
@@ -178,8 +180,40 @@ export function SettingsModal() {
               }`}
             >
               <Sun className="w-3.5 h-3.5" />
-              <span>Chế độ Sáng</span>
+              <span>{t.settings.lightMode}</span>
             </button>
+          </div>
+
+          {/* Language Toggle */}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase text-dark-outline">
+              <Languages className="w-3.5 h-3.5" />
+              <span>{t.settings.languageTitle}</span>
+            </span>
+            <div className="inline-flex rounded bg-dark-surface-container-lowest border border-dark-outline-variant p-0.5">
+              <button
+                type="button"
+                onClick={() => setLocale("en")}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
+                  locale === "en"
+                    ? "bg-dark-primary text-dark-on-primary"
+                    : "text-dark-on-surface-variant hover:text-dark-on-surface"
+                }`}
+              >
+                {t.settings.languageEn}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocale("vi")}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
+                  locale === "vi"
+                    ? "bg-dark-primary text-dark-on-primary"
+                    : "text-dark-on-surface-variant hover:text-dark-on-surface"
+                }`}
+              >
+                {t.settings.languageVi}
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
@@ -192,7 +226,7 @@ export function SettingsModal() {
                     key={preset.hex}
                     type="button"
                     title={preset.name}
-                    aria-label={`Chọn màu ${preset.name}`}
+                    aria-label={preset.name}
                     onClick={() =>
                       updateTheme({ mode: themeMode, accent: preset.hex })
                     }
@@ -207,12 +241,12 @@ export function SettingsModal() {
               })}
 
               <label
-                title="Chọn màu tùy chỉnh"
+                title={t.settings.customColorTitle}
                 className="inline-flex items-center gap-1.5 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2 py-1 text-[11px] font-mono text-dark-on-surface-variant hover:border-dark-primary cursor-pointer"
               >
                 <input
                   type="color"
-                  aria-label="Màu chủ đạo tùy chỉnh"
+                  aria-label={t.settings.customColorAria}
                   value={
                     themeAccent ??
                     (themeMode === "light" ? "#2563EB" : "#4F8BFF")
@@ -239,7 +273,7 @@ export function SettingsModal() {
                 className="inline-flex items-center gap-1 px-2 py-1 rounded btn-secondary text-[11px]"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Mặc định</span>
+                <span>{t.settings.resetDefault}</span>
               </button>
             )}
           </div>
@@ -249,7 +283,7 @@ export function SettingsModal() {
         <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs uppercase text-dark-outline">
-              TRẠNG THÁI PHIÊN
+              {t.settings.sessionStatus}
             </span>
             <span
               className={`font-mono text-xs px-2 py-0.5 rounded ${
@@ -258,22 +292,21 @@ export function SettingsModal() {
                   : "bg-dark-surface-container-high text-dark-on-surface-variant"
               }`}
             >
-              {authMode === "owner" ? "CHỦ SỞ HỮU" : "CHẾ ĐỘ KHÁCH"}
+              {authMode === "owner" ? t.settings.ownerBadge : t.settings.guestBadge}
             </span>
           </div>
 
           {authMode === "guest" ? (
             <form onSubmit={handleUnlock} className="flex flex-col gap-2">
               <p className="text-xs text-dark-on-surface-variant">
-                Khách chỉ thấy dữ liệu mẫu trên trình duyệt. Nhập mật khẩu để mở
-                khóa dữ liệu cá nhân và trợ lý AI kết nối DB.
+                {t.settings.guestDescription}
               </p>
               <div className="flex items-center gap-2">
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu Owner..."
+                  placeholder={t.settings.passwordPlaceholder}
                   className="flex-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3 py-1.5 text-sm text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
                 />
                 <button
@@ -282,7 +315,7 @@ export function SettingsModal() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded btn-primary text-sm disabled:opacity-50"
                 >
                   <Unlock className="w-3.5 h-3.5" />
-                  <span>{authBusy ? "Đang mở..." : "Mở khóa"}</span>
+                  <span>{authBusy ? t.settings.unlocking : t.settings.unlock}</span>
                 </button>
               </div>
               {authError && (
@@ -292,7 +325,7 @@ export function SettingsModal() {
           ) : (
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-dark-on-surface-variant">
-                Đang đồng bộ trực tiếp với SQLite DB cá nhân.
+                {t.settings.ownerSyncedNote}
               </p>
               <button
                 type="button"
@@ -300,7 +333,7 @@ export function SettingsModal() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded btn-secondary text-xs"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Đăng xuất</span>
+                <span>{t.settings.logout}</span>
               </button>
             </div>
           )}
@@ -311,11 +344,11 @@ export function SettingsModal() {
           <form onSubmit={handleSaveSettings} className="flex flex-col gap-3">
             <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-3">
               <span className="font-mono text-xs uppercase text-dark-outline">
-                CÁ NHÂN &amp; THỜI TIẾT
+                {t.settings.profileWeatherTitle}
               </span>
               <div className="flex flex-col gap-1">
                 <label className="text-xs text-dark-on-surface-variant">
-                  Tên hiển thị
+                  {t.settings.displayName}
                 </label>
                 <input
                   type="text"
@@ -347,21 +380,21 @@ export function SettingsModal() {
                   type="text"
                   value={cityInput}
                   onChange={(e) => setCityInput(e.target.value)}
-                  placeholder="Thành phố"
+                  placeholder={t.settings.cityPlaceholder}
                   className="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface focus:border-dark-primary focus:outline-none"
                 />
                 <input
                   type="text"
                   value={latInput}
                   onChange={(e) => setLatInput(e.target.value)}
-                  placeholder="Vĩ độ"
+                  placeholder={t.settings.latPlaceholder}
                   className="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 font-mono text-xs text-dark-on-surface focus:border-dark-primary focus:outline-none"
                 />
                 <input
                   type="text"
                   value={lonInput}
                   onChange={(e) => setLonInput(e.target.value)}
-                  placeholder="Kinh độ"
+                  placeholder={t.settings.lonPlaceholder}
                   className="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 font-mono text-xs text-dark-on-surface focus:border-dark-primary focus:outline-none"
                 />
               </div>
@@ -374,7 +407,7 @@ export function SettingsModal() {
                 disabled={saveBusy}
                 className="px-4 py-1.5 rounded btn-primary text-sm disabled:opacity-50"
               >
-                {saveBusy ? "Đang lưu..." : "Lưu cài đặt"}
+                {saveBusy ? t.settings.saving : t.settings.saveSettings}
               </button>
             </div>
           </form>

@@ -1,4 +1,5 @@
 import { addDays, getTodayDateStr, getWeekRange } from "@/lib/date";
+import type { Locale } from "@/lib/i18n/types";
 import type {
   ChatMessage,
   DailyNote,
@@ -21,16 +22,19 @@ const STORAGE_KEY = "focus_center_guest_v2";
 /**
  * Seeds realistic demo tasks, notes, focus sessions, and YouTube tracks for guest mode.
  */
-export function createInitialGuestData(): GuestStoreData {
+export function createInitialGuestData(locale: Locale = "en"): GuestStoreData {
   const today = getTodayDateStr();
   const yesterday = addDays(today, -1);
   const week = getWeekRange(today);
   const now = new Date().toISOString();
+  const isVi = locale === "vi";
 
   const tasks: Task[] = [
     {
       id: "guest-y1",
-      title: "Tổng hợp báo cáo tiến độ tuần",
+      title: isVi
+        ? "Tổng hợp báo cáo tiến độ tuần"
+        : "Compile weekly progress report",
       task_date: yesterday,
       scheduled_time: "16:30",
       status: "todo",
@@ -43,7 +47,9 @@ export function createInitialGuestData(): GuestStoreData {
     },
     {
       id: "guest-t1",
-      title: "Hoàn thiện tài liệu kế hoạch tuần",
+      title: isVi
+        ? "Hoàn thiện tài liệu kế hoạch tuần"
+        : "Finalize weekly planning doc",
       task_date: today,
       scheduled_time: "09:00",
       status: "done",
@@ -56,7 +62,7 @@ export function createInitialGuestData(): GuestStoreData {
     },
     {
       id: "guest-t2",
-      title: "Họp đồng bộ tiến độ với team",
+      title: isVi ? "Họp đồng bộ tiến độ với team" : "Team sync standup",
       task_date: today,
       scheduled_time: "10:30",
       status: "done",
@@ -69,7 +75,9 @@ export function createInitialGuestData(): GuestStoreData {
     },
     {
       id: "guest-t3",
-      title: "Xử lý các đầu việc ưu tiên buổi chiều",
+      title: isVi
+        ? "Xử lý các đầu việc ưu tiên buổi chiều"
+        : "Tackle afternoon priority tasks",
       task_date: today,
       scheduled_time: "14:00",
       status: "todo",
@@ -82,7 +90,7 @@ export function createInitialGuestData(): GuestStoreData {
     },
     {
       id: "guest-t4",
-      title: "Đọc 20 trang sách chuyên môn",
+      title: isVi ? "Đọc 20 trang sách chuyên môn" : "Read 20 pages of tech book",
       task_date: today,
       scheduled_time: null,
       status: "todo",
@@ -95,7 +103,7 @@ export function createInitialGuestData(): GuestStoreData {
     },
     {
       id: "guest-t5",
-      title: "Chạy bộ 30 phút cuối ngày",
+      title: isVi ? "Chạy bộ 30 phút cuối ngày" : "30-minute evening run",
       task_date: today,
       scheduled_time: "17:30",
       status: "todo",
@@ -118,28 +126,36 @@ export function createInitialGuestData(): GuestStoreData {
     {
       id: "guest-w1",
       date: week[0],
-      title: "Lập mục tiêu & lịch làm việc tuần",
+      title: isVi
+        ? "Lập mục tiêu & lịch làm việc tuần"
+        : "Set weekly goals & schedule",
       time: "08:30",
       done: true,
     },
     {
       id: "guest-w2",
       date: week[2],
-      title: "Kiểm tra & phản hồi email quan trọng",
+      title: isVi
+        ? "Kiểm tra & phản hồi email quan trọng"
+        : "Review & reply to key emails",
       time: "15:00",
       done: true,
     },
     {
       id: "guest-w3",
       date: week[4],
-      title: "Dọn dẹp inbox & tài liệu dự án",
+      title: isVi
+        ? "Dọn dẹp inbox & tài liệu dự án"
+        : "Clean up inbox & project docs",
       time: "16:00",
       done: false,
     },
     {
       id: "guest-w4",
       date: week[6],
-      title: "Tổng kết hiệu quả tuần & nghỉ ngơi",
+      title: isVi
+        ? "Tổng kết hiệu quả tuần & nghỉ ngơi"
+        : "Weekly review & recharge",
       time: "19:30",
       done: false,
     },
@@ -167,15 +183,17 @@ export function createInitialGuestData(): GuestStoreData {
     [yesterday]: {
       id: "guest-note-yesterday",
       note_date: yesterday,
-      content:
-        "• Đã chốt xong danh sách ưu tiên cho tuần này.\n• Cần theo dõi lại phần báo cáo tiến độ vào đầu giờ sáng.",
+      content: isVi
+        ? "• Đã chốt xong danh sách ưu tiên cho tuần này.\n• Cần theo dõi lại phần báo cáo tiến độ vào đầu giờ sáng."
+        : "• Finalized priority list for this week.\n• Follow up on progress report first thing in the morning.",
       updated_at: now,
     },
     [today]: {
       id: "guest-note-today",
       note_date: today,
-      content:
-        "Mục tiêu hôm nay:\n• Hoàn thành 2 phiên Deep Work buổi sáng, hạn chế xao nhãng.\n• Chốt các đầu việc tồn đọng trước 17:00.\n\n(Chế độ dùng thử: dữ liệu đang lưu tạm trên trình duyệt. Mở Cài đặt Ctrl + , để đăng nhập Chủ sở hữu.)",
+      content: isVi
+        ? "Mục tiêu hôm nay:\n• Hoàn thành 2 phiên Deep Work buổi sáng, hạn chế xao nhãng.\n• Chốt các đầu việc tồn đọng trước 17:00.\n\n(Chế độ dùng thử: dữ liệu đang lưu tạm trên trình duyệt. Mở Cài đặt Ctrl + , để đăng nhập Chủ sở hữu.)"
+        : "Today's focus:\n• Complete 2 morning Deep Work sessions with zero distractions.\n• Wrap up pending tasks before 17:00.\n\n(Guest mode: data is stored locally in your browser. Open Settings Ctrl + , to unlock Owner mode.)",
       updated_at: now,
     },
   };
@@ -225,8 +243,9 @@ export function createInitialGuestData(): GuestStoreData {
     {
       id: "guest-msg-1",
       role: "assistant",
-      content:
-        "Chào bạn! Bạn đang trải nghiệm **Chế độ dùng thử** (dữ liệu lưu tạm trên trình duyệt). Bạn có thể hỏi đáp nhanh với mình, hoặc mở **Cài đặt (`Ctrl + ,`)** để đăng nhập Chủ sở hữu.",
+      content: isVi
+        ? "Chào bạn! Bạn đang trải nghiệm **Chế độ dùng thử** (dữ liệu lưu tạm trên trình duyệt). Bạn có thể hỏi đáp nhanh với mình, hoặc mở **Cài đặt (`Ctrl + ,`)** để đăng nhập Chủ sở hữu."
+        : "Hi there! You are in **Guest Mode** (data is saved locally in your browser). Ask me quick questions, or open **Settings (`Ctrl + ,`)** to unlock Owner mode.",
       context_epoch: 1,
       created_at: now,
     },

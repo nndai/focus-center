@@ -6,7 +6,7 @@ import type { ChatCompletionMessageParam } from "openai/resources/chat/completio
 import { z } from "zod";
 import {
   buildOwnerSystemPrompt,
-  GUEST_SYSTEM_PROMPT,
+  getGuestSystemPrompt,
 } from "@/lib/ai/system-prompt";
 import {
   AI_DB_TOOLS,
@@ -258,6 +258,7 @@ export async function PATCH(request: Request) {
 
 const PostChatSchema = z.object({
   message: z.string().trim().min(1).max(4000),
+  locale: z.enum(["en", "vi"]).optional(),
   guestHistory: z
     .array(
       z.object({
@@ -282,17 +283,22 @@ export async function POST(request: Request) {
       parsedBody = PostChatSchema.parse(json);
     } catch {
       return NextResponse.json(
-        { error: "Tin nhắn không hợp lệ." },
+        { error: "Invalid message." },
         { status: 400 }
       );
     }
+
+    const locale = parsedBody.locale ?? "en";
 
     // GUEST MODE (rate-limited, zero DB access, separate GUEST_AI_API_KEY)
     if (!isOwner) {
       if (parsedBody.message.length > config.limits.guestMaxInputChars) {
         return NextResponse.json(
           {
-            error: `Chế độ thử giới hạn tối đa ${config.limits.guestMaxInputChars} ký tự mỗi tin nhắn.`,
+            error:
+              locale === "vi"
+                ? `Chế độ thử giới hạn tối đa ${config.limits.guestMaxInputChars} ký tự mỗi tin nhắn.`
+                : `Guest mode limits messages to ${config.limits.guestMaxInputChars} characters.`,
           },
           { status: 400 }
         );
@@ -303,7 +309,9 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Bạn đã dùng hết lượt chat thử hôm nay. Mở Settings (Ctrl + ,) để đăng nhập chế độ Chủ sở hữu.",
+              locale === "vi"
+                ? "Bạn đã dùng hết lượt chat thử hôm nay. Mở Settings (Ctrl + ,) để đăng nhập chế độ Chủ sở hữu."
+                : "Daily guest message limit reached. Open Settings (Ctrl + ,) to unlock Owner mode.",
           },
           { status: 429 }
         );
@@ -314,7 +322,10 @@ export async function POST(request: Request) {
       async start(controller) {
         let reply = "";
         if (!config.guestAi.apiKey) {
-          reply = `Bạn đang ở **Chế độ dùng thử** (còn ${remaining} lượt hôm nay, hiện chưa cấu hình \`GUEST_AI_API_KEY\` trên máy chủ).\n\nMở khóa **Chế độ Chủ sở hữu** trong Settings (\`Ctrl + ,\`) để sử dụng đầy đủ Trợ lý AI với dữ liệu cá nhân.`;
+          reply =
+            locale === "vi"
+              ? `Bạn đang ở **Chế độ dùng thử** (còn ${remaining} lượt hôm nay, hiện chưa cấu hình \`GUEST_AI_API_KEY\` trên máy chủ).\n\nMở khóa **Chế độ Chủ sở hữu** trong Settings (\`Ctrl + ,\`) để sử dụng đầy đủ Trợ lý AI với dữ liệu cá nhân.`
+              : `You are in **Guest Mode** (${remaining} messages left today; \`GUEST_AI_API_KEY\` is not configured on the server).\n\nUnlock **Owner Mode** in Settings (\`Ctrl + ,\`) to use the full AI Assistant with your personal data.`;
           controller.enqueue(sseEncode({ type: "delta", content: reply }));
         } else {
           try {
@@ -330,7 +341,7 @@ export async function POST(request: Request) {
               messages: [
                 {
                   role: "system",
-                  content: GUEST_SYSTEM_PROMPT,
+                  content: getGuestSystemPrompt(locale),
                 },
                 ...(parsedBody.guestHistory ?? []).slice(-6),
                 { role: "user", content: parsedBody.message },
@@ -461,7 +472,8 @@ export async function POST(request: Request) {
 
           const systemPrompt = await buildOwnerSystemPrompt(
             config.ownerName,
-            summary
+            summary,
+            locale
           );
           const messages: ChatCompletionMessageParam[] = [
             { role: "system", content: systemPrompt },
@@ -510,7 +522,7 @@ export async function POST(request: Request) {
                   sseEncode({
                     type: "tool",
                     name: tc.function.name,
-                    label: getToolStatusLabel(tc.function.name, args),
+                    label: getToolStatusLabel(tc.function.name, args, locale),
                   })
                 );
                 const { result, mutated, clientAction: nextAction } =

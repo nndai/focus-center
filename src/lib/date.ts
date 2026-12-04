@@ -147,6 +147,31 @@ const WEEKDAY_VI = [
   "Thứ Bảy",
 ];
 
+const WEEKDAY_EN = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+const MONTH_EN_FULL = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
 export function formatVietnameseDate(now: Date = new Date()): string {
   const { year, month, day } = getVnTimeParts(now);
   const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
@@ -155,10 +180,30 @@ export function formatVietnameseDate(now: Date = new Date()): string {
   return `${WEEKDAY_VI[dow]}, ${dd} Tháng ${mm}, ${year}`;
 }
 
-export function getGreetingByHour(hour: number): {
+export function formatDisplayDate(
+  now: Date = new Date(),
+  locale: "en" | "vi" = "en"
+): string {
+  if (locale === "vi") return formatVietnameseDate(now);
+  const { year, month, day } = getVnTimeParts(now);
+  const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const dd = String(day).padStart(2, "0");
+  return `${WEEKDAY_EN[dow]}, ${MONTH_EN_FULL[month - 1]} ${dd}, ${year}`;
+}
+
+export function getGreetingByHour(
+  hour: number,
+  locale: "en" | "vi" = "vi"
+): {
   text: string;
   icon: "sunrise" | "sun" | "sunset" | "moon";
 } {
+  if (locale === "en") {
+    if (hour >= 5 && hour < 12) return { text: "Good morning", icon: "sunrise" };
+    if (hour >= 12 && hour < 14) return { text: "Good afternoon", icon: "sun" };
+    if (hour >= 14 && hour < 18) return { text: "Good afternoon", icon: "sunset" };
+    return { text: "Good evening", icon: "moon" };
+  }
   if (hour >= 5 && hour < 12) return { text: "Chào buổi sáng", icon: "sunrise" };
   if (hour >= 12 && hour < 14) return { text: "Chào buổi trưa", icon: "sun" };
   if (hour >= 14 && hour < 18) return { text: "Chào buổi chiều", icon: "sunset" };

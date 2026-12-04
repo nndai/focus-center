@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Minus, Pause, Play, Plus, RotateCcw, ClockFading } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
+import { useI18n } from "@/lib/i18n";
 
 function playGentleChime() {
   if (typeof window === "undefined") return;
@@ -35,6 +36,7 @@ function playGentleChime() {
  * Focus/break Pomodoro timer card with live countdown and session recording.
  */
 export function PomodoroCard() {
+  const { t } = useI18n();
   const {
     pomodoroConfig,
     todayFocusCount,
@@ -165,7 +167,7 @@ export function PomodoroCard() {
         <div className="flex items-center gap-1.5">
           <ClockFading className="w-3.5 h-3.5 text-dark-primary" />
           <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-            POMODORO
+            {t.pomodoro.title}
           </h2>
         </div>
 
@@ -181,8 +183,8 @@ export function PomodoroCard() {
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(-5)}
-                title="Giảm 5 phút"
-                aria-label="Giảm thời gian tập trung"
+                title={t.pomodoro.decreaseFocusTitle}
+                aria-label={t.pomodoro.decreaseFocusAria}
                 className="text-dark-outline hover:text-dark-primary p-0.5"
               >
                 <Minus className="w-2.5 h-2.5" />
@@ -199,8 +201,8 @@ export function PomodoroCard() {
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(5)}
-                title="Tăng 5 phút"
-                aria-label="Tăng thời gian tập trung"
+                title={t.pomodoro.increaseFocusTitle}
+                aria-label={t.pomodoro.increaseFocusAria}
                 className="text-dark-outline hover:text-dark-primary p-0.5"
               >
                 <Plus className="w-2.5 h-2.5" />
@@ -219,8 +221,8 @@ export function PomodoroCard() {
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(-1)}
-                title="Giảm 1 phút"
-                aria-label="Giảm thời gian nghỉ"
+                title={t.pomodoro.decreaseBreakTitle}
+                aria-label={t.pomodoro.decreaseBreakAria}
                 className="text-dark-outline hover:text-dark-primary p-0.5"
               >
                 <Minus className="w-2.5 h-2.5" />
@@ -237,8 +239,8 @@ export function PomodoroCard() {
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(1)}
-                title="Tăng 1 phút"
-                aria-label="Tăng thời gian nghỉ"
+                title={t.pomodoro.increaseBreakTitle}
+                aria-label={t.pomodoro.increaseBreakAria}
                 className="text-dark-outline hover:text-dark-primary p-0.5"
               >
                 <Plus className="w-2.5 h-2.5" />
@@ -264,9 +266,9 @@ export function PomodoroCard() {
             <span>
               {running
                 ? mode === "focus"
-                  ? "TẬP TRUNG"
-                  : "NGHỈ NGƠI"
-                : "SẴN SÀNG"}
+                  ? t.pomodoro.statusFocus
+                  : t.pomodoro.statusBreak
+                : t.pomodoro.statusReady}
             </span>
           </span>
         </div>
@@ -282,12 +284,12 @@ export function PomodoroCard() {
             ) : (
               <Play className="w-3.5 h-3.5" />
             )}
-            <span>{running ? "Tạm dừng" : "Bắt đầu"}</span>
+            <span>{running ? t.pomodoro.pause : t.pomodoro.start}</span>
           </button>
           <button
             type="button"
             onClick={handleReset}
-            aria-label="Đặt lại Pomodoro"
+            aria-label={t.pomodoro.resetAria}
             className="w-8 h-8 rounded btn-icon flex items-center justify-center transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -308,10 +310,12 @@ export function PomodoroCard() {
         </div>
         <div className="flex items-center justify-between gap-2 rounded-md bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 mt-0.5">
           <span className="text-xs text-dark-on-surface-variant">
-            Đã xong <strong className="text-dark-on-surface font-medium">{todayFocusCount}</strong> phiên hôm nay
+            {t.pomodoro.completedTodayPrefix}{" "}
+            <strong className="text-dark-on-surface font-medium">{todayFocusCount}</strong>{" "}
+            {t.pomodoro.completedTodaySuffix}
           </span>
           <span className="font-mono text-[11px] text-dark-outline">
-            {pomodoroConfig.focusMinutes}m tập trung • {pomodoroConfig.breakMinutes}m nghỉ
+            {t.pomodoro.summaryFormat(pomodoroConfig.focusMinutes, pomodoroConfig.breakMinutes)}
           </span>
         </div>
       </div>

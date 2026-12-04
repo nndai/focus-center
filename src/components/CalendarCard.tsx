@@ -4,13 +4,13 @@ import React, { useMemo, useState } from "react";
 import { BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import { getMonthCalendarGrid, getWeekRange } from "@/lib/date";
-
-const WEEKDAY_HEADERS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Monthly calendar card displaying task indicators per day and switching the active selected date.
  */
 export function CalendarCard() {
+  const { t } = useI18n();
   const {
     todayDate,
     selectedDate,
@@ -60,19 +60,18 @@ export function CalendarCard() {
           <button
             type="button"
             onClick={() => changeMonth(-1)}
-            aria-label="Tháng trước"
+            aria-label={t.calendar.prevMonthAria}
             className="w-6 h-6 rounded btn-icon flex items-center justify-center"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
           <h2 className="font-mono text-[11px] uppercase text-dark-on-surface px-1">
-            THÁNG {String(calendarMonth.month).padStart(2, "0")} •{" "}
-            {calendarMonth.year}
+            {t.calendar.monthHeader(calendarMonth.month, calendarMonth.year)}
           </h2>
           <button
             type="button"
             onClick={() => changeMonth(1)}
-            aria-label="Tháng sau"
+            aria-label={t.calendar.nextMonthAria}
             className="w-6 h-6 rounded btn-icon flex items-center justify-center"
           >
             <ChevronRight className="w-3.5 h-3.5" />
@@ -82,17 +81,17 @@ export function CalendarCard() {
         <button
           type="button"
           onClick={() => setReviewOpen(true)}
-          title="Báo cáo hiệu quả Tuần / Tháng"
+          title={t.calendar.analyticsTitle}
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded btn-secondary text-[11px] font-mono transition-colors"
         >
           <BarChart3 className="w-3 h-3" />
-          <span>Hiệu quả</span>
+          <span>{t.calendar.analyticsBtn}</span>
         </button>
       </header>
 
       {/* Compact Calendar Grid */}
       <div className="grid grid-cols-7 gap-1 text-center font-mono text-xs tabular-nums relative flex-1 content-start">
-        {WEEKDAY_HEADERS.map((h) => (
+        {t.calendar.weekdays.map((h) => (
           <span
             key={h}
             className="text-dark-outline text-[11px] font-medium py-1.5 mb-0.5 border-b border-dark-outline-variant/60"
@@ -156,16 +155,18 @@ export function CalendarCard() {
           <div className="pointer-events-none absolute left-0 right-0 -top-2 -translate-y-full z-30 rounded-md bg-dark-surface-container-lowest border border-dark-primary/60 p-2.5 shadow-xl text-left">
             <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-dark-outline-variant">
               <span className="font-mono text-[10px] text-dark-primary">
-                TUẦN NÀY • {hoveredWeekDate.split("-").reverse().join("/")}
+                {t.calendar.thisWeek} • {hoveredWeekDate.split("-").reverse().join("/")}
               </span>
               <span className="font-mono text-[10px] text-dark-outline">
-                {hoveredTasks.filter((t) => t.status === "done").length}/
-                {hoveredTasks.length} xong
+                {t.calendar.doneCount(
+                  hoveredTasks.filter((t) => t.status === "done").length,
+                  hoveredTasks.length
+                )}
               </span>
             </div>
             {hoveredTasks.length === 0 ? (
               <p className="text-[11px] text-dark-outline">
-                Chưa có nhiệm vụ trong ngày này.
+                {t.calendar.emptyDay}
               </p>
             ) : (
               <ul className="flex flex-col gap-0.5">
@@ -184,7 +185,7 @@ export function CalendarCard() {
                 ))}
                 {hoveredTasks.length > 5 && (
                   <li className="text-[10px] text-dark-outline">
-                    +{hoveredTasks.length - 5} việc khác...
+                    {t.calendar.moreTasks(hoveredTasks.length - 5)}
                   </li>
                 )}
               </ul>

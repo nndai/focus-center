@@ -22,9 +22,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Focus Center — Không gian cá nhân",
+  title: "Focus Center — Personal Workspace",
   description:
-    "Không gian tập trung cá nhân tối giản: nhiệm vụ theo ngày, lịch tuần, ghi chú, YouTube, Pomodoro và trợ lý AI.",
+    "Minimalist personal focus workspace: daily tasks, weekly calendar, notes, YouTube, Pomodoro, and AI assistant.",
 };
 
 export default function RootLayout({
@@ -34,7 +34,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="vi"
+      lang="en"
       suppressHydrationWarning
       className={`dark ${outfit.variable} ${geist.variable} ${geistMono.variable}`}
     >
