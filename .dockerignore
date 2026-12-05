@@ -4,6 +4,5 @@ node_modules
 .brainstorm
 .ui
 data
-.env
-.env.local
+.env*
 *.log

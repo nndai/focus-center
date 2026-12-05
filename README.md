@@ -41,8 +41,9 @@ pm2 save
 ```
 
 On every push to `main`, GitHub Actions builds and publishes
-`focus-center-standalone.tar.gz` as a GitHub Release; `fc-updater` periodically
-checks for updates, runs migrations, and rolls back if the health check fails.
+`focus-center-standalone.tar.gz` (plus its `.sha256`) as a GitHub Release;
+`fc-updater` periodically checks for updates, verifies the checksum, runs
+migrations, and rolls back if the health check fails.
 
 ## Design docs
 

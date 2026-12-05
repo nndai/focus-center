@@ -151,6 +151,12 @@ copy of `releases/<tag>` is kept aside as `.old-<tag>-<ts>`, never
 deleted), points the symlink back, restores the DB and restarts the old
 release. The app is down only for a few seconds while the DB is copied.
 
+Every release also publishes `focus-center-standalone.tar.gz.sha256`. The
+updater verifies the downloaded archive against it **before** installing
+anything; a mismatch aborts the update and leaves the running release
+untouched. When you install a tarball by hand, drop the `.sha256` file next
+to it and the same check applies.
+
 Verify:
 
 ```bash
@@ -325,7 +331,8 @@ The script keeps the 3 most recent releases (`KEEP_RELEASES`), 5 DB backups
 | DB lost after update | Check `data/focus-center.db` and `backups/`; `DATABASE_PATH` must be absolute |
 | Tunnel returns 502 | `curl -s http://127.0.0.1:<PORT>/api/health`; check `HOSTNAME`/`PORT` |
 | Updater not running | `pm2 logs fc-updater`, check `GITHUB_REPO`, GitHub rate limit |
-| Out of disk space | Each release is ~60 MB extracted (~20 MB as tarball). Lower `KEEP_RELEASES`, run `pm2 flush`, delete old `releases/` |
+| Out of disk space | Each release is ~35 MB extracted (sharp + typescript are stripped from the bundle). Lower `KEEP_RELEASES`, run `pm2 flush`, delete old `releases/` |
+| "checksum mismatch" | The downloaded archive is corrupt or was tampered with. The update was aborted on purpose — check your network, then re-run |
 | `fc-updater` shows "stopped" | Normal: it is a one-shot job, PM2 restarts it on the next `UPDATE_CRON` tick |
 | `Permission denied` running a script | Call it as `bash scripts/<name>.sh` (the exec bit can be lost on clone) |
 

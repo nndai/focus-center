@@ -14,13 +14,23 @@ concurrency:
   # phone updater would then fail on that tag.
   cancel-in-progress: false
 
+# Least privilege by default. The build job executes third-party lifecycle
+# scripts (npm ci), so it must not be able to write to the repository. Only the
+# publish job gets contents: write.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   ci-build:
     name: Verify, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.bundle.outputs.tag }}
+      built: ${{ steps.bundle.outputs.built }}
+      build: ${{ steps.bundle.outputs.build }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -74,12 +84,14 @@ jobs:
           mkdir -p dist-bundle/.next/static
           cp -a .next/static/. dist-bundle/.next/static/
 
-          # The app does not use next/image, and sharp ships platform-specific
-          # binaries (CI is x64, phones are arm64/Android). Drop them so the
-          # same artifact runs on Termux.
+          # Modules that must not ship to the phone:
+          # - sharp / @img: native x64 binaries, the phone is arm64
+          # - @emnapi: only used by the wasm image backend
+          # - typescript: build-time only, ~9 MB the phone never needs
           rm -rf dist-bundle/node_modules/sharp \
                  dist-bundle/node_modules/@img \
-                 dist-bundle/node_modules/@emnapi
+                 dist-bundle/node_modules/@emnapi \
+                 dist-bundle/node_modules/typescript
 
           # Drizzle migrations + sql.js WASM.
           mkdir -p dist-bundle/drizzle dist-bundle/node_modules/sql.js/dist
@@ -112,6 +124,9 @@ jobs:
           fi
 
           tar -czf focus-center-standalone.tar.gz -C dist-bundle .
+          # Checksum published next to the asset: auto-update.sh verifies the
+          # download before it installs anything on the phone.
+          sha256sum focus-center-standalone.tar.gz > focus-center-standalone.tar.gz.sha256
           echo "Bundle size: $(du -h focus-center-standalone.tar.gz | cut -f1)"
           tar -tzf focus-center-standalone.tar.gz | head -n 20
 
@@ -120,16 +135,42 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: focus-center-standalone
-          path: focus-center-standalone.tar.gz
+          path: |
+            focus-center-standalone.tar.gz
+            focus-center-standalone.tar.gz.sha256
           retention-days: 14
+          if-no-files-found: error
 
-      - name: Publish GitHub Release (for auto-update.sh)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # Separate job with write access: the build job above must stay read-only.
+  publish-release:
+    name: Publish GitHub Release (for auto-update.sh)
+    needs: ci-build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download standalone artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: focus-center-standalone
+          path: artifact
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.bundle.outputs.tag }}
-          name: "Focus Center ${{ steps.bundle.outputs.built }} (build ${{ steps.bundle.outputs.build }})"
+          tag_name: ${{ needs.ci-build.outputs.tag }}
+          name: "Focus Center ${{ needs.ci-build.outputs.built }} (build ${{ needs.ci-build.outputs.build }})"
+          body: |
+            Built from commit `${{ github.sha }}` on `main`.
+
+            - Bundle: `focus-center-standalone.tar.gz`
+            - Checksum: `focus-center-standalone.tar.gz.sha256`
+            - `scripts/auto-update.sh` on the phone verifies the checksum before installing.
           make_latest: true
-          files: focus-center-standalone.tar.gz
+          files: |
+            artifact/focus-center-standalone.tar.gz
+            artifact/focus-center-standalone.tar.gz.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

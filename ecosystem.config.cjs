@@ -123,6 +123,18 @@ const tunnelEnv = { TUNNEL_TOKEN: tunnelToken };
 const appEnv = { ...fileEnv };
 delete appEnv.TUNNEL_TOKEN;
 delete appEnv.TUNNEL_APP_NAME;
+// The app never talks to GitHub: keep the release token out of its process.
+delete appEnv.GITHUB_TOKEN;
+
+// The updater only needs the release coordinates, not the app secrets
+// (OWNER_PASSWORD, SESSION_SECRET, AI keys). It falls back to reading .env
+// itself for anything missing.
+const updaterEnv = {
+  GITHUB_REPO: fileEnv.GITHUB_REPO || "",
+  GITHUB_TOKEN: fileEnv.GITHUB_TOKEN || "",
+  KEEP_RELEASES: fileEnv.KEEP_RELEASES || "3",
+  KEEP_BACKUPS: fileEnv.KEEP_BACKUPS || "5",
+};
 
 if (IS_SHARED && !tunnelToken) {
   console.warn("[ecosystem] set TUNNEL_TOKEN in .env to start the tunnel");
@@ -174,7 +186,7 @@ if (IS_SHARED) {
     error_file: path.join(ROOT, "logs", "updater-error.log"),
     merge_logs: true,
     env: {
-      ...appEnv,
+      ...updaterEnv,
       APP_DIR: ROOT,
       PM2_APP_NAME: fileEnv.PM2_APP_NAME || "focus-center",
       PORT: port,

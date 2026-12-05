@@ -34,7 +34,15 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_DIR="${APP_DIR:-$(cd "${SELF_DIR}/.." && pwd)}"
+# The script normally lives in <app>/scripts/. The release bundle also ships a
+# copy at the app root: there the app dir is the script's own directory, not
+# its parent (otherwise APP_DIR would point at $HOME).
+if [ "$(basename "${SELF_DIR}")" = "scripts" ]; then
+  DEFAULT_APP_DIR="$(cd "${SELF_DIR}/.." && pwd)"
+else
+  DEFAULT_APP_DIR="${SELF_DIR}"
+fi
+APP_DIR="${APP_DIR:-${DEFAULT_APP_DIR}}"
 
 ASSET_NAME="focus-center-standalone.tar.gz"
 TMP_DIR="${APP_DIR}/.update-tmp"
@@ -49,6 +57,9 @@ MODE="github"      # github | file | check
 TAR_FILE=""
 TAG_OVERRIDE=""
 FORCE=0
+# Epoch of our last app restart. The health check compares the answering
+# process uptime against it, to tell a fresh process from a stale one.
+RESTART_EPOCH=0
 
 log() { printf '[%s] [auto-update] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 die() { log "ERROR: $*"; exit 1; }
@@ -87,6 +98,13 @@ mkdir -p "${RELEASES_DIR}" "${APP_DIR}/data" "${APP_DIR}/logs" "${BACKUP_DIR}" "
 # Single-instance lock (stale locks are reclaimed by PID)
 # ---------------------------------------------------------------------------
 if ! mkdir "${LOCK_DIR}" 2>/dev/null; then
+  # The other instance may have created the lock a moment ago and not written
+  # its pid yet: wait for the pid file instead of treating the lock as stale.
+  waited=0
+  while [ ! -f "${LOCK_DIR}/pid" ] && [ "${waited}" -lt 20 ]; do
+    sleep 0.1
+    waited=$((waited + 1))
+  done
   if [ -f "${LOCK_DIR}/pid" ] && kill -0 "$(cat "${LOCK_DIR}/pid" 2>/dev/null)" 2>/dev/null; then
     log "another update is already running (pid $(cat "${LOCK_DIR}/pid")); skipping."
     exit 0
@@ -116,12 +134,17 @@ github_json() {
     -H "Accept: application/vnd.github+json"
     -H "User-Agent: focus-center-updater"
   )
-  if [ -n "${GITHUB_TOKEN}" ]; then
-    headers+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-  fi
   for attempt in 1 2 3; do
-    code="$(curl -sSL --max-time 30 -o "${TMP_DIR}/release.json" \
-      -w '%{http_code}' "${headers[@]}" "${url}" 2>/dev/null || echo 000)"
+    if [ -n "${GITHUB_TOKEN}" ]; then
+      # The token is piped in through stdin: it must never show up in the
+      # process list of the device (ps / /proc/<pid>/cmdline).
+      code="$(printf '%s\n' "Authorization: Bearer ${GITHUB_TOKEN}" \
+        | curl -sSL --max-time 30 -o "${TMP_DIR}/release.json" \
+            -w '%{http_code}' "${headers[@]}" --header @- "${url}" 2>/dev/null || echo 000)"
+    else
+      code="$(curl -sSL --max-time 30 -o "${TMP_DIR}/release.json" \
+        -w '%{http_code}' "${headers[@]}" "${url}" 2>/dev/null || echo 000)"
+    fi
     case "${code}" in
       200)
         JSON="$(cat "${TMP_DIR}/release.json")"
@@ -139,26 +162,61 @@ github_json() {
 }
 
 parse_release() {
-  printf '%s' "$1" | node -e '
+  printf '%s' "$1" | ASSET_NAME="${ASSET_NAME}" node -e '
     let s = "";
     process.stdin.on("data", (d) => (s += d));
     process.stdin.on("end", () => {
+      const asset = process.env.ASSET_NAME || "";
       try {
         const d = JSON.parse(s);
-        const a = (d.assets || []).find((x) => x.name === "focus-center-standalone.tar.gz");
-        process.stdout.write((d.tag_name || "") + "\t" + (a ? a.browser_download_url : "") + "\n");
+        const a = (d.assets || []).find((x) => x.name === asset);
+        const c = (d.assets || []).find((x) => x.name === asset + ".sha256");
+        process.stdout.write(
+          (d.tag_name || "") + "\t" +
+          (a ? a.browser_download_url : "") + "\t" +
+          (c ? c.browser_download_url : "") + "\n"
+        );
       } catch {
-        process.stdout.write("\t\n");
+        process.stdout.write("\t\t\n");
       }
     });
   '
+}
+
+# Verify the downloaded archive against the sha256 published with the
+# release. A mismatch means the artifact was tampered with or corrupted: the
+# install must stop instead of running unknown code on the phone.
+verify_checksum() {
+  local file="$1" sum_file="$2" expected actual
+  expected="$(awk '{print $1; exit}' "${sum_file}" 2>/dev/null | tr -d '\r')"
+  if [ -z "${expected}" ]; then
+    log "ERROR: checksum file is empty or unreadable: ${sum_file}"
+    return 1
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "${file}" | awk '{print $1}')"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "${file}" | awk '{print $1}')"
+  else
+    log "WARNING: no sha256 tool found; cannot verify $(basename "${file}")."
+    return 0
+  fi
+  if [ "${expected}" != "${actual}" ]; then
+    log "ERROR: checksum mismatch for $(basename "${file}")"
+    log "  expected: ${expected}"
+    log "  actual:   ${actual}"
+    return 1
+  fi
+  log "checksum verified: sha256 ${actual}"
+  return 0
 }
 
 download() {
   local url="$1" out="$2" attempt
   for attempt in 1 2 3; do
     if [ -n "${GITHUB_TOKEN}" ]; then
-      if curl -fL --max-time 600 --retry 2 -H "Authorization: Bearer ${GITHUB_TOKEN}" -o "${out}" "${url}"; then
+      if printf '%s\n' "Authorization: Bearer ${GITHUB_TOKEN}" \
+        | curl -fL --max-time 600 --retry 2 --header @- -o "${out}" "${url}"; then
         return 0
       fi
     else
@@ -184,6 +242,9 @@ if [ "${MODE}" = "file" ]; then
   [ -n "${TAR_FILE}" ] || die "--file needs a path"
   [ -f "${TAR_FILE}" ] || die "archive not found: ${TAR_FILE}"
   TAR_PATH="$(cd "$(dirname "${TAR_FILE}")" && pwd)/$(basename "${TAR_FILE}")"
+  if [ -f "${TAR_PATH}.sha256" ]; then
+    verify_checksum "${TAR_PATH}" "${TAR_PATH}.sha256" || die "checksum verification failed; refusing to install"
+  fi
   LATEST_TAG="${TAG_OVERRIDE:-$(tar -xzOf "${TAR_PATH}" ./RELEASE_TAG 2>/dev/null | head -n 1 | tr -d '\r')}"
   [ -n "${LATEST_TAG}" ] || LATEST_TAG="local-$(date '+%Y%m%d-%H%M%S')"
   LATEST_TAG="${LATEST_TAG//\//-}"
@@ -199,7 +260,7 @@ elif [ "${MODE}" = "check" ] || [ "${MODE}" = "github" ]; then
       ;;
     *) die "could not reach the GitHub API" ;;
   esac
-  IFS=$'\t' read -r LATEST_TAG DOWNLOAD_URL < <(parse_release "${JSON}")
+  IFS=$'\t' read -r LATEST_TAG DOWNLOAD_URL CHECKSUM_URL < <(parse_release "${JSON}")
   [ -n "${LATEST_TAG}" ] || die "latest release has no tag"
   [ -n "${DOWNLOAD_URL}" ] || die "release ${LATEST_TAG} has no asset named ${ASSET_NAME}"
   LATEST_TAG="${LATEST_TAG//\//-}"
@@ -228,6 +289,15 @@ if [ "${MODE}" = "github" ]; then
   rm -f "${TAR_PATH}"
   log "downloading ${ASSET_NAME}..."
   download "${DOWNLOAD_URL}" "${TAR_PATH}" || die "download failed"
+
+  if [ -n "${CHECKSUM_URL}" ]; then
+    SUM_PATH="${TMP_DIR}/${ASSET_NAME}.sha256"
+    log "downloading checksum..."
+    download "${CHECKSUM_URL}" "${SUM_PATH}" || die "cannot download the checksum file"
+    verify_checksum "${TAR_PATH}" "${SUM_PATH}" || die "checksum verification failed; refusing to install"
+  else
+    log "WARNING: this release publishes no ${ASSET_NAME}.sha256; skipping integrity verification."
+  fi
 fi
 
 log "validating archive..."
@@ -286,7 +356,7 @@ restart_app() {
 }
 
 health_ok() {
-  local tag="$1" body rel up
+  local tag="$1" body rel up elapsed
   body="$(curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/api/health" 2>/dev/null || true)"
   [ -n "${body}" ] || return 1
   printf '%s' "${body}" | grep -q '"status":"ok"' || return 1
@@ -297,9 +367,20 @@ health_ok() {
   if [ -n "${rel}" ] && [ "${rel}" != "${tag}" ]; then
     return 1
   fi
+  # The answering process must be the one we started. Compare its uptime
+  # with the time elapsed since our own restart instead of a fixed threshold:
+  # a slow boot (heavy migration) is legitimate, a stale process is not.
   up="$(printf '%s' "${body}" | sed -n 's/.*"uptimeSec":\([0-9][0-9]*\).*/\1/p')"
-  if [ -n "${up}" ] && [ "${up}" -gt 180 ]; then
-    return 1
+  if [ -n "${up}" ]; then
+    if [ "${RESTART_EPOCH}" -gt 0 ]; then
+      elapsed=$(( $(date +%s) - RESTART_EPOCH ))
+      if [ "${up}" -gt $((elapsed + 15)) ]; then
+        log "health answered by a stale process (uptime ${up}s > ${elapsed}s since restart)."
+        return 1
+      fi
+    elif [ "${up}" -gt 180 ]; then
+      return 1
+    fi
   fi
   return 0
 }
@@ -337,6 +418,7 @@ rollback() {
 
   # 4. Restart the previous release and wait for it.
   if [ -n "${PREV_TARGET}" ]; then
+    RESTART_EPOCH="$(date +%s)"
     restart_app >/dev/null 2>&1 || true
     local i
     for i in $(seq 1 30); do
@@ -400,6 +482,7 @@ if ! ln -sfn "releases/${LATEST_TAG}" "${APP_DIR}/current"; then
 fi
 
 log "starting PM2 app '${PM2_APP_NAME}' (Drizzle migrations run on boot)..."
+RESTART_EPOCH="$(date +%s)"
 if ! restart_app; then
   rollback
 fi
