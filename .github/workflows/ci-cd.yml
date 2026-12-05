@@ -62,9 +62,12 @@ jobs:
       #
       # Releases are published from main only: one source of truth, one
       # release stream, and the phone always follows main.
+      #
+      # The bundling itself runs on pull requests as well: this step decides
+      # what actually runs on the phone, so it must never ship untested.
       - name: Assemble portable standalone bundle (for Termux/PM2)
         id: bundle
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
         run: |
           set -euo pipefail
           # One tag, used both inside the bundle and as the release tag.
@@ -118,9 +121,9 @@ jobs:
 
           # Guard: no environment file may reach the release artifact.
           # .env.example is a template, not a secret: it must stay in the bundle.
-          if find dist-bundle -maxdepth 1 -type f -name '.env*' ! -name '.env.example' -print -quit | grep -q .; then
+          if find dist-bundle -type f -name '.env*' ! -name '.env.example' -print -quit | grep -q .; then
             echo "ERROR: environment files leaked into the bundle:"
-            find dist-bundle -maxdepth 1 -type f -name '.env*' ! -name '.env.example' -ls
+            find dist-bundle -type f -name '.env*' ! -name '.env.example' -ls
             exit 1
           fi
 
@@ -129,10 +132,12 @@ jobs:
           # download before it installs anything on the phone.
           sha256sum focus-center-standalone.tar.gz > focus-center-standalone.tar.gz.sha256
           echo "Bundle size: $(du -h focus-center-standalone.tar.gz | cut -f1)"
-          tar -tzf focus-center-standalone.tar.gz | head -n 20
+          # sed, not head: head closes the pipe early, tar dies with SIGPIPE
+          # and "set -o pipefail" would fail the whole step.
+          tar -tzf focus-center-standalone.tar.gz | sed -n '1,20p'
 
       - name: Upload standalone artifact
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
         uses: actions/upload-artifact@v4
         with:
           name: focus-center-standalone
