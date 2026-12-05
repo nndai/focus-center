@@ -259,26 +259,30 @@ health_ok() {
   [ -n "${body}" ] || return 1
   printf '%s' "${body}" | grep -q '"status":"ok"' || return 1
 
-  # Older releases do not expose "release"; accept them but still require a
-  # freshly restarted process (small uptime) so we never validate a stale PID.
+  # Fail closed: the health endpoint of the current release always reports
+  # "release" and "uptimeSec". If they are missing we cannot prove that the
+  # answering process is the release we just started.
   rel="$(printf '%s' "${body}" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')"
-  if [ -n "${rel}" ] && [ "${rel}" != "${tag}" ]; then
+  if [ -z "${rel}" ] || [ "${rel}" != "${tag}" ]; then
+    log "health did not report the expected release (got '${rel:-<none>}', want '${tag}')."
     return 1
   fi
   # The answering process must be the one we started. Compare its uptime
   # with the time elapsed since our own restart instead of a fixed threshold:
   # a slow boot (heavy migration) is legitimate, a stale process is not.
   up="$(printf '%s' "${body}" | sed -n 's/.*"uptimeSec":\([0-9][0-9]*\).*/\1/p')"
-  if [ -n "${up}" ]; then
-    if [ "${RESTART_EPOCH}" -gt 0 ]; then
-      elapsed=$(( $(date +%s) - RESTART_EPOCH ))
-      if [ "${up}" -gt $((elapsed + 15)) ]; then
-        log "health answered by a stale process (uptime ${up}s > ${elapsed}s since restart)."
-        return 1
-      fi
-    elif [ "${up}" -gt 180 ]; then
+  if [ -z "${up}" ]; then
+    log "health did not report uptimeSec; cannot prove the process was restarted."
+    return 1
+  fi
+  if [ "${RESTART_EPOCH}" -gt 0 ]; then
+    elapsed=$(( $(date +%s) - RESTART_EPOCH ))
+    if [ "${up}" -gt $((elapsed + 15)) ]; then
+      log "health answered by a stale process (uptime ${up}s > ${elapsed}s since restart)."
       return 1
     fi
+  elif [ "${up}" -gt 180 ]; then
+    return 1
   fi
   return 0
 }
@@ -325,6 +329,18 @@ if [ "${MODE}" = "check" ]; then
     exit 0
   fi
   exit 10
+fi
+
+# Only CalVer tags (2026.12.06-0003-5) can be compared; local-... and
+# legacy build-... tags are always installed.
+is_calver() {
+  [[ "$1" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]{4}-[0-9]+$ ]]
+}
+
+if [ -n "${CURRENT_TAG}" ] && is_calver "${CURRENT_TAG}" && is_calver "${LATEST_TAG}" \
+   && [[ "${LATEST_TAG}" < "${CURRENT_TAG}" ]]; then
+  log "remote ${LATEST_TAG} is older than the running ${CURRENT_TAG}; skipping."
+  exit 0
 fi
 
 if [ "${CURRENT_TAG}" = "${LATEST_TAG}" ] && [ "${FORCE}" -ne 1 ]; then
@@ -468,6 +484,10 @@ rollback() {
     "${PM2_BIN}" delete "${PM2_APP_NAME}" >/dev/null 2>&1 || true
     log "no previous release; application stopped."
   fi
+
+  # Keep the PM2 dump in sync: pm2 resurrect reads it, and the app must
+  # come back with the previous release (APP_RELEASE is baked at start).
+  "${PM2_BIN}" save >/dev/null 2>&1 || true
 
   if [ -n "${NEW_RELEASE_DIR}" ]; then
     log "failed release kept at ${NEW_RELEASE_DIR} for inspection."

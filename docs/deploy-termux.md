@@ -151,6 +151,11 @@ copy of `releases/<tag>` is kept aside as `.old-<tag>-<ts>`, never
 deleted), points the symlink back, restores the DB and restarts the old
 release. The app is down only for a few seconds while the DB is copied.
 
+The health check is strict: the answer must report the expected release
+tag and the process uptime, otherwise the update is rolled back. A remote
+release that is **older** than the running one is skipped (CalVer tags are
+compared), so the phone never downgrades itself.
+
 Every release also publishes `focus-center-standalone.tar.gz.sha256`. The
 updater verifies the downloaded archive against it **before** installing
 anything; a mismatch aborts the update and leaves the running release

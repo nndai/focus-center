@@ -149,6 +149,10 @@ const app = {
   script: path.join(APP_DIR, "server.js"),
   instances: 1,
   exec_mode: "fork",
+  // PM2 injects the environment of the CLI that starts the process, and the
+  // ecosystem env only wins for the keys it declares. Without this filter the
+  // app would inherit GITHUB_TOKEN from the updater process that starts it.
+  filter_env: ["GITHUB_TOKEN", "TUNNEL_TOKEN"],
   autorestart: true,
   watch: false,
   max_memory_restart: fileEnv.MAX_MEMORY || "300M",
