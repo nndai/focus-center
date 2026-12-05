@@ -172,6 +172,11 @@ pm2 logs fc-updater --lines 20
 `current` symlink) with `releases/latest` on GitHub; if they match, it exits
 immediately.
 
+Expected behaviour: because the job is one-shot, `pm2 status` shows
+`fc-updater` as `stopped` between two cron runs. That is normal — PM2 starts
+it again on the next `UPDATE_CRON` tick. Use `pm2 logs fc-updater` to see the
+result of the last run.
+
 Check manually without updating:
 
 ```bash
@@ -316,7 +321,9 @@ The script keeps the 3 most recent releases (`KEEP_RELEASES`), 5 DB backups
 | DB lost after update | Check `data/focus-center.db` and `backups/`; `DATABASE_PATH` must be absolute |
 | Tunnel returns 502 | `curl -s http://127.0.0.1:3000/api/health`; check `HOSTNAME`/`PORT` |
 | Updater not running | `pm2 logs fc-updater`, check `GITHUB_REPO`, GitHub rate limit |
-| Out of disk space | Lower `KEEP_RELEASES`, run `pm2 flush`, delete old `releases/` |
+| Out of disk space | Each release is ~60 MB extracted (~20 MB as tarball). Lower `KEEP_RELEASES`, run `pm2 flush`, delete old `releases/` |
+| `fc-updater` shows "stopped" | Normal: it is a one-shot job, PM2 restarts it on the next `UPDATE_CRON` tick |
+| `Permission denied` running a script | Call it as `bash scripts/<name>.sh` (the exec bit can be lost on clone) |
 
 ## 9. Security
 
