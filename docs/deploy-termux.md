@@ -187,6 +187,10 @@ Expected behaviour: because the job is one-shot, `pm2 status` shows
 it again on the next `UPDATE_CRON` tick. Use `pm2 logs fc-updater` to see the
 result of the last run.
 
+If the app is not answering (killed during an update, crashed after a
+reboot, ...), the next run detects it and restarts the release that is already
+installed instead of reporting "nothing to do".
+
 Check manually without updating:
 
 ```bash
@@ -333,6 +337,7 @@ The script keeps the 3 most recent releases (`KEEP_RELEASES`), 5 DB backups
 | Updater not running | `pm2 logs fc-updater`, check `GITHUB_REPO`, GitHub rate limit |
 | Out of disk space | Each release is ~35 MB extracted (sharp + typescript are stripped from the bundle). Lower `KEEP_RELEASES`, run `pm2 flush`, delete old `releases/` |
 | "checksum mismatch" | The downloaded archive is corrupt or was tampered with. The update was aborted on purpose — check your network, then re-run |
+| App starts but the data is gone | The DB was invalid and was replaced by an empty one; the old file is kept as `data/focus-center.db.error-<ts>.bak`. In strict mode the app refuses to start, so this can only happen with `DB_STRICT_MIGRATIONS=0` |
 | `fc-updater` shows "stopped" | Normal: it is a one-shot job, PM2 restarts it on the next `UPDATE_CRON` tick |
 | `Permission denied` running a script | Call it as `bash scripts/<name>.sh` (the exec bit can be lost on clone) |
 

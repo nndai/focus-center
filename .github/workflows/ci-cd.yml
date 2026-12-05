@@ -9,10 +9,10 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Never cancel a running main build: a cancel between "create release" and
-  # "upload asset" would publish a release whose asset is missing, and the
-  # phone updater would then fail on that tag.
-  cancel-in-progress: false
+  # Cancel superseded PR runs (saves runners), but never cancel a main build:
+  # a cancel between "create release" and "upload asset" would publish a
+  # release whose asset is missing, and the phone updater would fail on it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege by default. The build job executes third-party lifecycle
 # scripts (npm ci), so it must not be able to write to the repository. Only the
@@ -117,9 +117,10 @@ jobs:
           rm -rf dist-bundle/data
 
           # Guard: no environment file may reach the release artifact.
-          if ls dist-bundle/.env* >/dev/null 2>&1; then
+          # .env.example is a template, not a secret: it must stay in the bundle.
+          if find dist-bundle -maxdepth 1 -type f -name '.env*' ! -name '.env.example' -print -quit | grep -q .; then
             echo "ERROR: environment files leaked into the bundle:"
-            ls -la dist-bundle/.env*
+            find dist-bundle -maxdepth 1 -type f -name '.env*' ! -name '.env.example' -ls
             exit 1
           fi
 
@@ -145,7 +146,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release (for auto-update.sh)
     needs: ci-build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -168,6 +169,8 @@ jobs:
             - Bundle: `focus-center-standalone.tar.gz`
             - Checksum: `focus-center-standalone.tar.gz.sha256`
             - `scripts/auto-update.sh` on the phone verifies the checksum before installing.
+          # Pin the tag to the commit that was actually built.
+          target_commitish: ${{ github.sha }}
           make_latest: true
           files: |
             artifact/focus-center-standalone.tar.gz

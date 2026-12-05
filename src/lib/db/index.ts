@@ -99,6 +99,14 @@ async function openDatabase(): Promise<DbSingleton> {
       if (hasTablesWithoutDrizzleMigrations(candidate)) {
         candidate.close();
         backupInvalidDb(dbFilePath, "missing __drizzle_migrations table");
+        // Strict mode: the app must not keep running on a fresh empty
+        // database while the old data sits unused in the .bak file. Throw so
+        // the health check fails and the updater rolls back.
+        if (process.env.DB_STRICT_MIGRATIONS === "1") {
+          throw new Error(
+            "Database is invalid (missing __drizzle_migrations table)"
+          );
+        }
       } else {
         const candidateDb = drizzle(candidate, { schema });
         migrate(candidateDb, { migrationsFolder });

@@ -11,6 +11,7 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-${HOME}/focus-center}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 log() { printf '[bootstrap] %s\n' "$*"; }
 
@@ -33,9 +34,18 @@ pm2 set pm2-logrotate:compress true >/dev/null
 log "creating ${APP_DIR} layout..."
 mkdir -p "${APP_DIR}"/{data,logs,backups,releases,scripts}
 
-if [ ! -f "${APP_DIR}/.env" ] && [ -f "${APP_DIR}/.env.example" ]; then
-  cp "${APP_DIR}/.env.example" "${APP_DIR}/.env"
-  log "created ${APP_DIR}/.env — edit it and set OWNER_PASSWORD, SESSION_SECRET, GITHUB_REPO."
+# Find the .env template: in APP_DIR, or next to the repo/bundle root.
+ENV_TEMPLATE=""
+for candidate in "${APP_DIR}/.env.example" "${SCRIPT_DIR}/../.env.example"; do
+  if [ -f "${candidate}" ]; then
+    ENV_TEMPLATE="${candidate}"
+    break
+  fi
+done
+if [ -n "${ENV_TEMPLATE}" ] && [ ! -f "${APP_DIR}/.env" ]; then
+  cp "${ENV_TEMPLATE}" "${APP_DIR}/.env"
+  chmod 600 "${APP_DIR}/.env"
+  log "created ${APP_DIR}/.env from ${ENV_TEMPLATE} — edit it and set OWNER_PASSWORD, SESSION_SECRET, GITHUB_REPO."
 fi
 
 # Keep Termux alive while the screen is off.

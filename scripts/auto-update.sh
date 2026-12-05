@@ -106,8 +106,13 @@ if ! mkdir "${LOCK_DIR}" 2>/dev/null; then
     waited=$((waited + 1))
   done
   if [ -f "${LOCK_DIR}/pid" ] && kill -0 "$(cat "${LOCK_DIR}/pid" 2>/dev/null)" 2>/dev/null; then
-    log "another update is already running (pid $(cat "${LOCK_DIR}/pid")); skipping."
-    exit 0
+    # Android recycles PIDs quickly, so an old PID may still look alive: a lock
+    # older than 2 hours is stale no matter what its PID says.
+    if ! find "${LOCK_DIR}" -maxdepth 0 -mmin +120 2>/dev/null | grep -q .; then
+      log "another update is already running (pid $(cat "${LOCK_DIR}/pid")); skipping."
+      exit 0
+    fi
+    log "lock is older than 2 hours; treating it as stale."
   fi
   log "removing stale lock."
   rm -rf "${LOCK_DIR}"
@@ -216,11 +221,11 @@ download() {
   for attempt in 1 2 3; do
     if [ -n "${GITHUB_TOKEN}" ]; then
       if printf '%s\n' "Authorization: Bearer ${GITHUB_TOKEN}" \
-        | curl -fL --max-time 600 --retry 2 --header @- -o "${out}" "${url}"; then
+        | curl -fL --max-time 120 --retry 1 --header @- -o "${out}" "${url}"; then
         return 0
       fi
     else
-      if curl -fL --max-time 600 --retry 2 -o "${out}" "${url}"; then
+      if curl -fL --max-time 120 --retry 1 -o "${out}" "${url}"; then
         return 0
       fi
     fi
@@ -228,6 +233,54 @@ download() {
     sleep 5
   done
   return 1
+}
+
+# Delete + start instead of reload: PM2 caches the resolved script path, and
+# --only keeps fc-updater/fc-tunnel untouched (same file defines all three).
+restart_app() {
+  "${PM2_BIN}" delete "${PM2_APP_NAME}" >/dev/null 2>&1 || true
+  "${PM2_BIN}" start "${ECOSYSTEM}" --only "${PM2_APP_NAME}" --update-env
+}
+
+# Liveness only, no freshness rule: a long-running healthy app must never be
+# mistaken for a stale process.
+app_alive() {
+  local body
+  body="$(curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/api/health" 2>/dev/null || true)"
+  [ -n "${body}" ] || return 1
+  printf '%s' "${body}" | grep -q '"status":"ok"'
+}
+
+# Strict check for a freshly started release: the answering process must be
+# the one we started.
+health_ok() {
+  local tag="$1" body rel up elapsed
+  body="$(curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/api/health" 2>/dev/null || true)"
+  [ -n "${body}" ] || return 1
+  printf '%s' "${body}" | grep -q '"status":"ok"' || return 1
+
+  # Older releases do not expose "release"; accept them but still require a
+  # freshly restarted process (small uptime) so we never validate a stale PID.
+  rel="$(printf '%s' "${body}" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')"
+  if [ -n "${rel}" ] && [ "${rel}" != "${tag}" ]; then
+    return 1
+  fi
+  # The answering process must be the one we started. Compare its uptime
+  # with the time elapsed since our own restart instead of a fixed threshold:
+  # a slow boot (heavy migration) is legitimate, a stale process is not.
+  up="$(printf '%s' "${body}" | sed -n 's/.*"uptimeSec":\([0-9][0-9]*\).*/\1/p')"
+  if [ -n "${up}" ]; then
+    if [ "${RESTART_EPOCH}" -gt 0 ]; then
+      elapsed=$(( $(date +%s) - RESTART_EPOCH ))
+      if [ "${up}" -gt $((elapsed + 15)) ]; then
+        log "health answered by a stale process (uptime ${up}s > ${elapsed}s since restart)."
+        return 1
+      fi
+    elif [ "${up}" -gt 180 ]; then
+      return 1
+    fi
+  fi
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -275,8 +328,24 @@ if [ "${MODE}" = "check" ]; then
 fi
 
 if [ "${CURRENT_TAG}" = "${LATEST_TAG}" ] && [ "${FORCE}" -ne 1 ]; then
-  log "already on ${LATEST_TAG}; nothing to do."
-  exit 0
+  # The tag is current, but the app may be dead (killed mid-update, crashed
+  # after a reboot, ...). Restart it instead of leaving the phone offline.
+  if app_alive; then
+    log "already on ${LATEST_TAG}; nothing to do."
+    exit 0
+  fi
+  log "already on ${LATEST_TAG} but the app is not answering; restarting it..."
+  RESTART_EPOCH="$(date +%s)"
+  restart_app || die "cannot restart ${PM2_APP_NAME}"
+  for _ in $(seq 1 45); do
+    if health_ok "${CURRENT_TAG}"; then
+      "${PM2_BIN}" save >/dev/null 2>&1 || true
+      log "${CURRENT_TAG} is healthy again."
+      exit 0
+    fi
+    sleep 2
+  done
+  die "app did not come back up on ${CURRENT_TAG}"
 fi
 
 log "current=${CURRENT_TAG:-none} target=${LATEST_TAG}"
@@ -348,42 +417,6 @@ BACKUP_FILE=""
 OLD_RELEASE_DIR=""    # where the previous content of RELEASE_DIR was moved
 NEW_RELEASE_DIR=""    # the failed release, kept aside for inspection
 
-# Delete + start instead of reload: PM2 caches the resolved script path, and
-# --only keeps fc-updater/fc-tunnel untouched (same file defines all three).
-restart_app() {
-  "${PM2_BIN}" delete "${PM2_APP_NAME}" >/dev/null 2>&1 || true
-  "${PM2_BIN}" start "${ECOSYSTEM}" --only "${PM2_APP_NAME}" --update-env
-}
-
-health_ok() {
-  local tag="$1" body rel up elapsed
-  body="$(curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/api/health" 2>/dev/null || true)"
-  [ -n "${body}" ] || return 1
-  printf '%s' "${body}" | grep -q '"status":"ok"' || return 1
-
-  # Older releases do not expose "release"; accept them but still require a
-  # freshly restarted process (small uptime) so we never validate a stale PID.
-  rel="$(printf '%s' "${body}" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')"
-  if [ -n "${rel}" ] && [ "${rel}" != "${tag}" ]; then
-    return 1
-  fi
-  # The answering process must be the one we started. Compare its uptime
-  # with the time elapsed since our own restart instead of a fixed threshold:
-  # a slow boot (heavy migration) is legitimate, a stale process is not.
-  up="$(printf '%s' "${body}" | sed -n 's/.*"uptimeSec":\([0-9][0-9]*\).*/\1/p')"
-  if [ -n "${up}" ]; then
-    if [ "${RESTART_EPOCH}" -gt 0 ]; then
-      elapsed=$(( $(date +%s) - RESTART_EPOCH ))
-      if [ "${up}" -gt $((elapsed + 15)) ]; then
-        log "health answered by a stale process (uptime ${up}s > ${elapsed}s since restart)."
-        return 1
-      fi
-    elif [ "${up}" -gt 180 ]; then
-      return 1
-    fi
-  fi
-  return 0
-}
 
 rollback() {
   log "rolling back to ${PREV_TARGET:-<none>}..."
@@ -410,8 +443,11 @@ rollback() {
     rm -f "${APP_DIR}/current"
   fi
 
-  # 3. Restore the database backup.
+  # 3. Restore the database backup. The broken process may still be
+  #    running and sql.js rewrites the whole DB file on every write, so stop
+  #    it first or it would overwrite the file we just restored.
   if [ -n "${BACKUP_FILE}" ] && [ -f "${BACKUP_FILE}" ]; then
+    "${PM2_BIN}" stop "${PM2_APP_NAME}" >/dev/null 2>&1 || true
     cp -a "${BACKUP_FILE}" "${DB_FILE}"
     log "database restored from ${BACKUP_FILE}"
   fi
@@ -457,6 +493,9 @@ if [ -f "${DB_FILE}" ]; then
   log "database backed up to ${BACKUP_FILE}"
   ls -1t "${BACKUP_DIR}"/focus-center-*.db 2>/dev/null \
     | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
+  # Invalid-DB backups (.error-*.bak) are never pruned by the app.
+  ls -1t "${APP_DIR}/data/"*.error-*.bak 2>/dev/null \
+    | tail -n +4 | xargs -r rm -f
 fi
 
 # The app is stopped: now it is safe to swap the release directory. An existing

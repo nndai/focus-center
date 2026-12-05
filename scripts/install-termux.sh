@@ -72,6 +72,7 @@ done
 # First run: seed .env from the example so the user only has to edit secrets.
 if [ ! -f "${APP_DIR}/.env" ] && [ -f "${APP_DIR}/.env.example" ]; then
   cp "${APP_DIR}/.env.example" "${APP_DIR}/.env"
+  chmod 600 "${APP_DIR}/.env"
   log "created ${APP_DIR}/.env from .env.example — edit it before exposing the app!"
 fi
 
@@ -103,9 +104,14 @@ fi
 log "waiting for health on port ${PORT}..."
 OK=0
 for _ in $(seq 1 45); do
-  if curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/api/health" 2>/dev/null | grep -q '"status":"ok"'; then
-    OK=1
-    break
+  BODY="$(curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/api/health" 2>/dev/null || true)"
+  if printf '%s' "${BODY}" | grep -q '"status":"ok"'; then
+    # The answering process must be the one we just installed.
+    REL="$(printf '%s' "${BODY}" | sed -n 's/.*"release":"\([^"]*\)".*/\1/p')"
+    if [ -z "${REL}" ] || [ "${REL}" = "${TAG}" ]; then
+      OK=1
+      break
+    fi
   fi
   sleep 2
 done

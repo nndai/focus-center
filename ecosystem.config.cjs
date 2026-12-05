@@ -63,9 +63,12 @@ function resolveExecutable(name) {
     if (!dir) continue;
     const candidate = path.join(dir, name);
     try {
-      if (fs.statSync(candidate).isFile()) return candidate;
+      if (!fs.statSync(candidate).isFile()) continue;
+      // Only a runnable file is useful.
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
     } catch {
-      // Keep looking.
+      // Not a file, or not executable: keep looking.
     }
   }
   return name;
