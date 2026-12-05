@@ -55,6 +55,11 @@ EOF
   log "installed Termux:Boot hook (${HOME}/.termux/boot/focus-center.sh)."
 fi
 
+# The app's HTTP port is PORT in .env (default 3000). Read it back so the
+# health-check hint below points at the port the app really listens on.
+APP_PORT="$(sed -n 's/^PORT=//p' "${APP_DIR}/.env" 2>/dev/null | tail -n 1 | tr -d "\"'")"
+APP_PORT="${APP_PORT:-3000}"
+
 cat <<EOF
 
 [bootstrap] done.
@@ -73,5 +78,5 @@ Next steps:
        pm2 save
   4. Check:
        pm2 status
-       curl -s http://127.0.0.1:3000/api/health
+       curl -s http://127.0.0.1:${APP_PORT}/api/health
 EOF

@@ -155,8 +155,12 @@ Verify:
 
 ```bash
 pm2 status
-curl -s http://127.0.0.1:3000/api/health
+curl -s http://127.0.0.1:${PORT:-3000}/api/health
 ```
+
+> The app listens on `PORT` from `.env` (default `3000`) and binds to
+> `HOSTNAME` (default `127.0.0.1`, loopback only — the Cloudflare tunnel
+> reaches it there). Replace `3000` above if you changed `PORT`.
 
 ## 4. Auto-update with PM2
 
@@ -319,7 +323,7 @@ The script keeps the 3 most recent releases (`KEEP_RELEASES`), 5 DB backups
 | Update reports a health failure | `pm2 logs focus-center --lines 80`, inspect the Drizzle migration log |
 | App does not read `.env` | `pm2 env <id>` must show `OWNER_PASSWORD`, `SESSION_SECRET` |
 | DB lost after update | Check `data/focus-center.db` and `backups/`; `DATABASE_PATH` must be absolute |
-| Tunnel returns 502 | `curl -s http://127.0.0.1:3000/api/health`; check `HOSTNAME`/`PORT` |
+| Tunnel returns 502 | `curl -s http://127.0.0.1:<PORT>/api/health`; check `HOSTNAME`/`PORT` |
 | Updater not running | `pm2 logs fc-updater`, check `GITHUB_REPO`, GitHub rate limit |
 | Out of disk space | Each release is ~60 MB extracted (~20 MB as tarball). Lower `KEEP_RELEASES`, run `pm2 flush`, delete old `releases/` |
 | `fc-updater` shows "stopped" | Normal: it is a one-shot job, PM2 restarts it on the next `UPDATE_CRON` tick |
