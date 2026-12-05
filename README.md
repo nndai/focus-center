@@ -1,8 +1,8 @@
-# Focus Center (AetherOS)
+# Focus Center
 
-Không gian làm việc cá nhân thuần Bento (không Header, không Sidebar, không Footer): quản lý nhiệm vụ theo ngày/tuần, lịch hover xem nhiệm vụ tuần này, ghi chú mỗi ngày lưu DB, nhạc nhúng YouTube, Pomodoro chỉnh giờ trực tiếp, game nông trại mini tự hành (`Đại-01`) và trợ lý AI cá nhân truy cập trực tiếp DB.
+A pure Bento personal workspace (no header, no sidebar, no footer): day/week task management, a hover calendar for the current week's tasks, daily notes persisted to the DB, embedded YouTube music, a Pomodoro timer with inline duration editing, an autonomous mini farm game (`Dai-01`), and a personal AI assistant with direct DB access.
 
-## Chạy cục bộ (Development)
+## Local development
 
 ```bash
 cp .env.example .env
@@ -10,27 +10,40 @@ npm install
 npm run dev
 ```
 
-Mở `http://localhost:3000`.
-- Mặc định là **Chế độ Khách (Guest)** dùng dữ liệu mẫu (`localStorage`).
-- Mở **Settings** (`Ctrl + ,` hoặc icon góc trên) và nhập `OWNER_PASSWORD` trong `.env` để mở khóa **Chế độ Chủ sở hữu (Owner)**.
+Open `http://localhost:3000`.
+- Defaults to **Guest mode** using sample data (`localStorage`).
+- Open **Settings** (`Ctrl + ,` or the icon in the top corner) and enter `OWNER_PASSWORD` from `.env` to unlock **Owner mode**.
 
-## Triển khai chuẩn Docker
+## Docker deployment
 
 ```bash
 cp .env.example .env
 docker compose up -d --build
 ```
 
-## Triển khai trên điện thoại (Termux + PM2, không Docker)
+## Phone deployment (Termux + PM2, no Docker)
 
-1. Push code lên nhánh `main` — GitHub Actions (`.github/workflows/ci-cd.yml`) sẽ tự chạy `verify` → `test` → `build` và tạo artifact `focus-center-standalone.tar.gz`.
-2. Trên điện thoại (Termux), tải file `focus-center-standalone.tar.gz` về thư mục dự án (nơi chứa `.env` và thư mục `data/`), sau đó chạy:
+Full walkthrough (bootstrap, tunnel, auto-update, rollback, autostart):
+see [`docs/deploy-termux.md`](docs/deploy-termux.md).
+
+Summary:
 
 ```bash
-chmod +x scripts/deploy-termux.sh
-./scripts/deploy-termux.sh focus-center-standalone.tar.gz
+pkg install -y git
+git clone -b main https://github.com/<owner>/focus-center.git ~/focus-center
+cd ~/focus-center
+bash scripts/bootstrap-termux.sh      # installs node/cloudflared/pm2 + creates .env
+nano .env                             # OWNER_PASSWORD, SESSION_SECRET, GITHUB_REPO
+bash scripts/auto-update.sh           # install the latest release (atomic + rollback)
+pm2 start ecosystem.config.cjs --only fc-updater
+pm2 start ecosystem.config.cjs --only fc-tunnel    # dashboard tunnel, token in .env (see docs)
+pm2 save
 ```
 
-## Tài liệu thiết kế
+On every push to `main`, GitHub Actions builds and publishes
+`focus-center-standalone.tar.gz` as a GitHub Release; `fc-updater` periodically
+checks for updates, runs migrations, and rolls back if the health check fails.
 
-Xem đầy đủ phân tích chức năng, nghiệp vụ và database tại `.brainstorm/system-analysis.md`.
+## Design docs
+
+See `.brainstorm/system-analysis.md` for the full feature, business, and database analysis.

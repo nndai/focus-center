@@ -9,7 +9,13 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a running main build: a cancel between "create release" and
+  # "upload asset" would publish a release whose asset is missing, and the
+  # phone updater would then fail on that tag.
+  cancel-in-progress: false
+
+permissions:
+  contents: write
 
 jobs:
   ci-build:
@@ -39,24 +45,91 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
         run: npm run build
 
+      # The bundle root is a ready-to-run app directory (same layout as the
+      # Docker image): server.js, .next, drizzle, node_modules, plus the PM2
+      # configs and update scripts. auto-update.sh extracts it into
+      # releases/<tag>/ and flips the ./current symlink.
+      #
+      # Releases are published from main only: one source of truth, one
+      # release stream, and the phone always follows main.
       - name: Assemble portable standalone bundle (for Termux/PM2)
-        if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
+        id: bundle
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
-          mkdir -p dist-bundle/standalone/.next/static
-          mkdir -p dist-bundle/standalone/node_modules/sql.js/dist
-          mkdir -p dist-bundle/standalone/drizzle
-          mkdir -p dist-bundle/logs
-          cp -r .next/standalone/* dist-bundle/standalone/
-          cp -r .next/static/* dist-bundle/standalone/.next/static/
-          cp -r drizzle/* dist-bundle/standalone/drizzle/
-          cp node_modules/sql.js/dist/sql-wasm.wasm dist-bundle/standalone/node_modules/sql.js/dist/
+          set -euo pipefail
+          # One tag, used both inside the bundle and as the release tag.
+          # CalVer + UTC time + run number: sortable (ls releases), readable,
+          # and unique even when the same commit is rebuilt. No dots in the
+          # time part so it stays filesystem- and URL-safe.
+          BUILT="$(date -u +%Y.%m.%d-%H%M)"
+          TAG="${BUILT}-${GITHUB_RUN_NUMBER}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "built=${BUILT}" >> "${GITHUB_OUTPUT}"
+          echo "build=${GITHUB_RUN_NUMBER}" >> "${GITHUB_OUTPUT}"
+          rm -rf dist-bundle
+          mkdir -p dist-bundle
+
+          # Next.js standalone server + traced node_modules.
+          cp -a .next/standalone/. dist-bundle/
+          mkdir -p dist-bundle/.next/static
+          cp -a .next/static/. dist-bundle/.next/static/
+
+          # The app does not use next/image, and sharp ships platform-specific
+          # binaries (CI is x64, phones are arm64/Android). Drop them so the
+          # same artifact runs on Termux.
+          rm -rf dist-bundle/node_modules/sharp \
+                 dist-bundle/node_modules/@img \
+                 dist-bundle/node_modules/@emnapi
+
+          # Drizzle migrations + sql.js WASM.
+          mkdir -p dist-bundle/drizzle dist-bundle/node_modules/sql.js/dist
+          cp -a drizzle/. dist-bundle/drizzle/
+          cp node_modules/sql.js/dist/sql-wasm.wasm dist-bundle/node_modules/sql.js/dist/
+
+          # Shared control files (installed once on the phone).
           cp ecosystem.config.cjs dist-bundle/
+          cp .env.example dist-bundle/.env.example
+          mkdir -p dist-bundle/scripts
+          cp scripts/*.sh dist-bundle/scripts/
+          cp scripts/auto-update.sh dist-bundle/auto-update.sh
+          cp scripts/install-termux.sh dist-bundle/install.sh
+          chmod +x dist-bundle/install.sh dist-bundle/auto-update.sh dist-bundle/scripts/*.sh
+
+          # Exact tag auto-update.sh compares against (readlink current).
+          echo "${TAG}" > dist-bundle/RELEASE_TAG
+
+          # Never ship local secrets or a local database. The standalone build
+          # copies .env* and data/ from the build machine, so strip them here.
+          rm -f dist-bundle/.env dist-bundle/.env.local dist-bundle/.env.*.local
+          rm -f dist-bundle/.env.production dist-bundle/.env.production.local
+          rm -rf dist-bundle/data
+
+          # Guard: no environment file may reach the release artifact.
+          if ls dist-bundle/.env* >/dev/null 2>&1; then
+            echo "ERROR: environment files leaked into the bundle:"
+            ls -la dist-bundle/.env*
+            exit 1
+          fi
+
           tar -czf focus-center-standalone.tar.gz -C dist-bundle .
+          echo "Bundle size: $(du -h focus-center-standalone.tar.gz | cut -f1)"
+          tar -tzf focus-center-standalone.tar.gz | head -n 20
 
       - name: Upload standalone artifact
-        if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: focus-center-standalone
           path: focus-center-standalone.tar.gz
           retention-days: 14
+
+      - name: Publish GitHub Release (for auto-update.sh)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.bundle.outputs.tag }}
+          name: "Focus Center ${{ steps.bundle.outputs.built }} (build ${{ steps.bundle.outputs.build }})"
+          make_latest: true
+          files: focus-center-standalone.tar.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

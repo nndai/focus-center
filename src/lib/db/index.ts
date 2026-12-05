@@ -110,6 +110,15 @@ async function openDatabase(): Promise<DbSingleton> {
         dbFilePath,
         err instanceof Error ? err.message : "corrupt or migration failure"
       );
+      // The Termux/PM2 deployment sets DB_STRICT_MIGRATIONS=1 so that a failed
+      // migration surfaces as a health-check failure and the updater rolls
+      // back. Without this, a broken migration would silently replace the
+      // database with a fresh empty one and the health check would still pass.
+      if (process.env.DB_STRICT_MIGRATIONS === "1") {
+        throw err instanceof Error
+          ? err
+          : new Error("Database migration failed");
+      }
     }
   }
 

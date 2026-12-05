@@ -12,6 +12,9 @@ export async function GET(request: Request) {
       return NextResponse.json({
         status: "ok",
         db: check?.ok === 1 ? "connected" : "empty",
+        // Set by PM2 (ecosystem.config.cjs) so the updater can verify that the
+        // process answering this request is the release it just deployed.
+        release: process.env.APP_RELEASE || "dev",
         uptimeSec: Math.round(process.uptime()),
         timestamp: new Date().toISOString(),
       });

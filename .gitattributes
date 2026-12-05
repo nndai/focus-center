@@ -1,0 +1,7 @@
+# Shell scripts and PM2 configs must keep LF line endings even on Windows,
+# otherwise they fail on Termux/Linux with "$'\r': command not found".
+*.sh text eol=lf
+*.cjs text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
