@@ -1,8 +1,16 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Minus, Pause, Play, Plus, RotateCcw, Timer } from "lucide-react";
+import {
+  ClockFading,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
+import { useI18n } from "@/lib/i18n";
 
 function playGentleChime() {
   if (typeof window === "undefined") return;
@@ -14,18 +22,26 @@ function playGentleChime() {
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
-    [523.25, 659.25, 783.99].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now + i * 0.12);
-      gain.gain.setValueAtTime(0.08, now + i * 0.12);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + i * 0.12);
-      osc.stop(now + i * 0.12 + 0.35);
-    });
+    const notes = [523.25, 659.25, 783.99];
+    const repeats = 4;
+    const cycleGap = 1.25; // ~5 seconds total duration
+
+    for (let r = 0; r < repeats; r++) {
+      const cycleStart = now + r * cycleGap;
+      notes.forEach((freq, i) => {
+        const start = cycleStart + i * 0.14;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.08, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.45);
+      });
+    }
   } catch {
     // ignore audio errors
   }
@@ -35,18 +51,55 @@ function playGentleChime() {
  * Focus/break Pomodoro timer card with live countdown and session recording.
  */
 export function PomodoroCard() {
+  const { locale, t } = useI18n();
   const {
+    ready,
+    todayDate,
     pomodoroConfig,
     todayFocusCount,
     updatePomodoroDurations,
     recordFocusCompletion,
   } = useFocus();
 
+  const [slogan, setSlogan] = useState<{ en: string; vi: string } | null>(null);
+  const [isSloganMultiline, setIsSloganMultiline] = useState(false);
+  const sloganRef = useRef<HTMLParagraphElement | null>(null);
+
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    fetch(`/api/slogan?date=${encodeURIComponent(todayDate)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.en && d?.vi) {
+          setSlogan({ en: d.en, vi: d.vi });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ready, todayDate]);
+
   const [mode, setMode] = useState<"focus" | "break">("focus");
   const [running, setRunning] = useState(false);
   const [remainingSec, setRemainingSec] = useState(
     pomodoroConfig.focusMinutes * 60
   );
+
+  useEffect(() => {
+    const el = sloganRef.current;
+    if (!el) return;
+    const checkWrap = () => {
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 18;
+      setIsSloganMultiline(el.offsetHeight > lineHeight * 1.5);
+    };
+    checkWrap();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(checkWrap);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [slogan, locale]);
 
   const targetEndAtRef = useRef<number | null>(null);
   const startedAtRef = useRef<string>(new Date().toISOString());
@@ -144,7 +197,9 @@ export function PomodoroCard() {
   function adjustActiveMinutes(delta: number) {
     if (running) return;
     if (mode === "focus") {
-      const next = Math.max(1, Math.min(120, pomodoroConfig.focusMinutes + delta));
+      const cur = pomodoroConfig.focusMinutes;
+      const next =
+        delta > 0 && cur < 5 ? 5 : Math.max(1, Math.min(120, cur + delta));
       updatePomodoroDurations(next, pomodoroConfig.breakMinutes);
     } else {
       const next = Math.max(1, Math.min(60, pomodoroConfig.breakMinutes + delta));
@@ -163,27 +218,33 @@ export function PomodoroCard() {
     <section className="bento-card rounded-lg border border-dark-outline-variant p-5 flex flex-col gap-3">
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Timer className="w-3.5 h-3.5 text-dark-primary" />
-          <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-            POMODORO
+          <ClockFading className="w-3.5 h-3.5 text-dark-primary shrink-0" />
+          <h2 className="inline-flex items-center font-mono text-[11px] leading-none uppercase text-dark-outline">
+            {t.pomodoro.title}
           </h2>
+          <span
+            title={t.pomodoro.sessionsBadgeTitle(todayFocusCount)}
+            className="inline-flex items-center font-mono text-[10px] leading-none px-1.5 py-1 rounded bg-success/15 text-success tabular-nums"
+          >
+            {t.pomodoro.sessionsBadge(todayFocusCount)}
+          </span>
         </div>
 
         <div className="flex items-center gap-1">
           {/* Focus duration pill with inline - / + when selected & idle */}
           <div
             className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${mode === "focus"
-                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
-                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
+              ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
+              : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
               }`}
           >
             {mode === "focus" && !running && (
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(-5)}
-                title="Giảm 5 phút"
-                aria-label="Giảm thời gian tập trung"
-                className="text-dark-outline hover:text-dark-primary p-0.5"
+                title={t.pomodoro.decreaseFocusTitle}
+                aria-label={t.pomodoro.decreaseFocusAria}
+                className="text-dark-primary/75 hover:text-dark-primary hover:bg-dark-primary/15 active:scale-90 rounded p-0.5 transition-all"
               >
                 <Minus className="w-2.5 h-2.5" />
               </button>
@@ -191,6 +252,11 @@ export function PomodoroCard() {
             <button
               type="button"
               onClick={() => switchMode("focus")}
+              title={
+                locale === "vi"
+                  ? "Thời gian tập trung (Focus)"
+                  : "Focus session duration"
+              }
               className="px-0.5"
             >
               {pomodoroConfig.focusMinutes}m
@@ -199,9 +265,9 @@ export function PomodoroCard() {
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(5)}
-                title="Tăng 5 phút"
-                aria-label="Tăng thời gian tập trung"
-                className="text-dark-outline hover:text-dark-primary p-0.5"
+                title={t.pomodoro.increaseFocusTitle}
+                aria-label={t.pomodoro.increaseFocusAria}
+                className="text-dark-primary/75 hover:text-dark-primary hover:bg-dark-primary/15 active:scale-90 rounded p-0.5 transition-all"
               >
                 <Plus className="w-2.5 h-2.5" />
               </button>
@@ -211,17 +277,17 @@ export function PomodoroCard() {
           {/* Break duration pill with inline - / + when selected & idle */}
           <div
             className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${mode === "break"
-                ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
-                : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
+              ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
+              : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
               }`}
           >
             {mode === "break" && !running && (
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(-1)}
-                title="Giảm 1 phút"
-                aria-label="Giảm thời gian nghỉ"
-                className="text-dark-outline hover:text-dark-primary p-0.5"
+                title={t.pomodoro.decreaseBreakTitle}
+                aria-label={t.pomodoro.decreaseBreakAria}
+                className="text-dark-primary/75 hover:text-dark-primary hover:bg-dark-primary/15 active:scale-90 rounded p-0.5 transition-all"
               >
                 <Minus className="w-2.5 h-2.5" />
               </button>
@@ -229,6 +295,11 @@ export function PomodoroCard() {
             <button
               type="button"
               onClick={() => switchMode("break")}
+              title={
+                locale === "vi"
+                  ? "Thời gian nghỉ ngơi (Break)"
+                  : "Short break duration"
+              }
               className="px-0.5"
             >
               {pomodoroConfig.breakMinutes}m
@@ -237,9 +308,9 @@ export function PomodoroCard() {
               <button
                 type="button"
                 onClick={() => adjustActiveMinutes(1)}
-                title="Tăng 1 phút"
-                aria-label="Tăng thời gian nghỉ"
-                className="text-dark-outline hover:text-dark-primary p-0.5"
+                title={t.pomodoro.increaseBreakTitle}
+                aria-label={t.pomodoro.increaseBreakAria}
+                className="text-dark-primary/75 hover:text-dark-primary hover:bg-dark-primary/15 active:scale-90 rounded p-0.5 transition-all"
               >
                 <Plus className="w-2.5 h-2.5" />
               </button>
@@ -264,9 +335,9 @@ export function PomodoroCard() {
             <span>
               {running
                 ? mode === "focus"
-                  ? "TẬP TRUNG"
-                  : "NGHỈ NGƠI"
-                : "SẴN SÀNG"}
+                  ? t.pomodoro.statusFocus
+                  : t.pomodoro.statusBreak
+                : t.pomodoro.statusReady}
             </span>
           </span>
         </div>
@@ -282,12 +353,18 @@ export function PomodoroCard() {
             ) : (
               <Play className="w-3.5 h-3.5" />
             )}
-            <span>{running ? "Tạm dừng" : "Bắt đầu"}</span>
+            <span>
+              {running
+                ? t.pomodoro.pause
+                : mode === "break"
+                  ? t.pomodoro.startBreak
+                  : t.pomodoro.start}
+            </span>
           </button>
           <button
             type="button"
             onClick={handleReset}
-            aria-label="Đặt lại Pomodoro"
+            aria-label={t.pomodoro.resetAria}
             className="w-8 h-8 rounded btn-icon flex items-center justify-center transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -306,13 +383,19 @@ export function PomodoroCard() {
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 rounded-md bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 mt-0.5">
-          <span className="text-xs text-dark-on-surface-variant">
-            Đã xong <strong className="text-dark-on-surface font-medium">{todayFocusCount}</strong> phiên hôm nay
-          </span>
-          <span className="font-mono text-[11px] text-dark-outline">
-            {pomodoroConfig.focusMinutes}m tập trung • {pomodoroConfig.breakMinutes}m nghỉ
-          </span>
+        <div
+          className={`flex items-center justify-center text-center ${
+            isSloganMultiline ? "-mb-2" : "pt-1 mt-2"
+          }`}
+        >
+          <p
+            ref={sloganRef}
+            className="text-[13px] italic font-normal text-dark-on-surface leading-[1.4]"
+          >
+            <span className="font-bold not-italic text-dark-primary mr-0.5">&ldquo;</span>
+            {slogan ? slogan[locale] : t.pomodoro.sloganLoading}
+            <span className="font-bold not-italic text-dark-primary ml-0.5">&rdquo;</span>
+          </p>
         </div>
       </div>
     </section>

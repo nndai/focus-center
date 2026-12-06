@@ -32,3 +32,16 @@ Thumbs.db
 # Temp
 .brainstorm/
 .ui/
+
+# Deploy artifacts (Termux + PM2)
+releases/
+backups/
+.update-tmp/
+.update-tmp.*
+.check-tmp.*
+.update.lock
+.update.lock.*
+.ecosystem.config.cjs.prev
+ecosystem.config.cjs.new
+current
+current.legacy.*

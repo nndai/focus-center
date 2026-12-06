@@ -1,12 +1,30 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { THEME_CHANGE_EVENT } from "@/lib/theme";
 
 interface Ripple {
   x: number;
   y: number;
   radius: number;
   alpha: number;
+}
+
+function parseRgbTriplet(
+  raw: string,
+  fallback: [number, number, number]
+): [number, number, number] {
+  const parts = raw
+    .trim()
+    .split(/\s+/)
+    .map((n) => Number(n));
+  if (
+    parts.length === 3 &&
+    parts.every((n) => Number.isFinite(n) && n >= 0 && n <= 255)
+  ) {
+    return [parts[0], parts[1], parts[2]];
+  }
+  return fallback;
 }
 
 /**
@@ -34,6 +52,26 @@ export function DotMatrixBackground() {
     const ripples: Ripple[] = [];
     let rafId = 0;
     const startTime = performance.now();
+    let dotBase: [number, number, number] = [104, 114, 144];
+    let dotHover: [number, number, number] = [79, 139, 255];
+    let dotRipple: [number, number, number] = [167, 243, 208];
+    let isLightTheme = false;
+
+    function refreshThemeColors() {
+      const styles = getComputedStyle(document.documentElement);
+      dotBase = parseRgbTriplet(styles.getPropertyValue("--fc-dot-base"), [
+        104, 114, 144,
+      ]);
+      dotHover = parseRgbTriplet(styles.getPropertyValue("--fc-dot-hover"), [
+        79, 139, 255,
+      ]);
+      dotRipple = parseRgbTriplet(styles.getPropertyValue("--fc-dot-ripple"), [
+        167, 243, 208,
+      ]);
+      isLightTheme = document.documentElement.classList.contains("light");
+    }
+
+    refreshThemeColors();
 
     function resize() {
       if (!canvas || !ctx) return;
@@ -74,6 +112,7 @@ export function DotMatrixBackground() {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerleave", onPointerLeave, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener(THEME_CHANGE_EVENT, refreshThemeColors);
 
     function draw(now: number) {
       if (!ctx) return;
@@ -102,13 +141,13 @@ export function DotMatrixBackground() {
           const wave = reducedMotion
             ? 0
             : (Math.sin(x * 0.01 + y * 0.008 - t * 0.9) + 1) * 0.5;
-          let alpha = 0.25 + wave * 0.08;
+          let alpha = (isLightTheme ? 0.34 : 0.25) + wave * 0.08;
           let radius = 1.1 + wave * 0.1;
-          let rCol = 104;
-          let gCol = 114;
-          let bCol = 144;
+          let rCol = dotBase[0];
+          let gCol = dotBase[1];
+          let bCol = dotBase[2];
 
-          // Gentle cursor proximity highlight (slate -> #4F8BFF True Dark blue)
+          // Gentle cursor proximity highlight (base -> --fc-dot-hover)
           if (mouse.active) {
             const dx = x - mouse.x;
             const dy = y - mouse.y;
@@ -119,9 +158,9 @@ export function DotMatrixBackground() {
               const boost = 1 - dist / maxDist;
               alpha += boost * 0.45;
               radius += boost * 0.6;
-              rCol = Math.round(104 + (79 - 104) * boost);
-              gCol = Math.round(114 + (139 - 114) * boost);
-              bCol = Math.round(144 + (255 - 144) * boost);
+              rCol = Math.round(dotBase[0] + (dotHover[0] - dotBase[0]) * boost);
+              gCol = Math.round(dotBase[1] + (dotHover[1] - dotBase[1]) * boost);
+              bCol = Math.round(dotBase[2] + (dotHover[2] - dotBase[2]) * boost);
             }
           }
 
@@ -134,9 +173,9 @@ export function DotMatrixBackground() {
               const strength = (1 - band / 16) * rip.alpha;
               alpha += strength * 0.35;
               radius += strength * 0.45;
-              rCol = Math.round(rCol + (167 - rCol) * strength);
-              gCol = Math.round(gCol + (243 - gCol) * strength);
-              bCol = Math.round(bCol + (208 - bCol) * strength);
+              rCol = Math.round(rCol + (dotRipple[0] - rCol) * strength);
+              gCol = Math.round(gCol + (dotRipple[1] - gCol) * strength);
+              bCol = Math.round(bCol + (dotRipple[2] - bCol) * strength);
             }
           }
 
@@ -160,6 +199,7 @@ export function DotMatrixBackground() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener(THEME_CHANGE_EVENT, refreshThemeColors);
     };
   }, []);
 
@@ -167,7 +207,7 @@ export function DotMatrixBackground() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-0 w-full h-full bg-[#050507] pointer-events-none z-0"
+      className="fixed inset-0 w-full h-full bg-dark-background pointer-events-none z-0 transition-colors duration-200"
     />
   );
 }

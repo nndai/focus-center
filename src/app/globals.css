@@ -2,12 +2,124 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================================
+ * Focus Center Theme Tokens (Dark & Light)
+ * Edit colors here to customize both modes globally.
+ * Color tokens use space-separated RGB triplets so Tailwind opacity modifiers
+ * (e.g. bg-dark-primary/15) work seamlessly.
+ * ========================================================================== */
+:root,
+html.dark {
+  color-scheme: dark;
+
+  --fc-success: 34 197 94;
+  --fc-on-success: 5 5 7;
+
+  --fc-primary: 79 139 255;
+  --fc-on-primary: 5 5 7;
+  --fc-primary-container: 37 99 235;
+  --fc-on-primary-container: 255 255 255;
+
+  --fc-secondary: 110 160 255;
+  --fc-on-secondary: 5 5 7;
+
+  --fc-tertiary: 56 189 248;
+  --fc-on-tertiary: 5 5 7;
+
+  --fc-background: 5 5 7;
+  --fc-on-background: 255 255 255;
+
+  --fc-surface: 5 5 7;
+  --fc-surface-container-lowest: 5 5 7;
+  --fc-surface-container-low: 13 14 18;
+  --fc-surface-container: 21 23 30;
+  --fc-surface-container-high: 30 33 43;
+  --fc-surface-container-highest: 40 44 56;
+
+  --fc-on-surface: 255 255 255;
+  --fc-on-surface-variant: 180 186 201;
+
+  --fc-outline: 142 150 170;
+  --fc-outline-variant: 36 39 51;
+
+  /* Surface & component utilities */
+  --fc-card-bg: rgb(13 14 18);
+  --fc-card-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --fc-card-shadow-hover: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgb(var(--fc-primary) / 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --fc-btn-border: rgb(47 52 69);
+  --fc-btn-secondary-hover-bg: rgb(36 40 54);
+  --fc-scrollbar-track-thumb: rgba(136, 146, 184, 0.28);
+
+  /* Dot-matrix canvas & CSS fallback */
+  --fc-dot-css: #1a1c24;
+  --fc-dot-base: 104 114 144;
+  --fc-dot-hover: 79 139 255;
+  --fc-dot-ripple: 167 243 208;
+
+  /* AI shimmer text */
+  --fc-shimmer-base: #b4bac9;
+  --fc-shimmer-peak: #ffffff;
+  --fc-shimmer-accent: rgb(var(--fc-tertiary));
+}
+
+html.light {
+  color-scheme: light;
+
+  --fc-success: 22 163 74;
+  --fc-on-success: 255 255 255;
+
+  --fc-primary: 37 99 235;
+  --fc-on-primary: 255 255 255;
+  --fc-primary-container: 29 78 216;
+  --fc-on-primary-container: 255 255 255;
+
+  --fc-secondary: 59 130 246;
+  --fc-on-secondary: 255 255 255;
+
+  --fc-tertiary: 2 132 199;
+  --fc-on-tertiary: 255 255 255;
+
+  --fc-background: 244 246 251;
+  --fc-on-background: 15 23 42;
+
+  --fc-surface: 244 246 251;
+  --fc-surface-container-lowest: 255 255 255;
+  --fc-surface-container-low: 255 255 255;
+  --fc-surface-container: 241 245 249;
+  --fc-surface-container-high: 226 232 240;
+  --fc-surface-container-highest: 203 213 225;
+
+  --fc-on-surface: 15 23 42;
+  --fc-on-surface-variant: 71 85 105;
+
+  --fc-outline: 100 116 139;
+  --fc-outline-variant: 226 232 240;
+
+  /* Surface & component utilities */
+  --fc-card-bg: rgb(255 255 255);
+  --fc-card-shadow: 0 2px 14px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --fc-card-shadow-hover: 0 8px 24px rgba(15, 23, 42, 0.1), 0 0 0 1px rgb(var(--fc-primary) / 0.25);
+  --fc-btn-border: rgb(203 213 225);
+  --fc-btn-secondary-hover-bg: rgb(226 232 240);
+  --fc-scrollbar-track-thumb: rgba(100, 116, 139, 0.35);
+
+  /* Dot-matrix canvas & CSS fallback */
+  --fc-dot-css: #cbd5e1;
+  --fc-dot-base: 148 163 184;
+  --fc-dot-hover: 37 99 235;
+  --fc-dot-ripple: 16 185 129;
+
+  /* AI shimmer text */
+  --fc-shimmer-base: #64748b;
+  --fc-shimmer-peak: #0f172a;
+  --fc-shimmer-accent: rgb(var(--fc-primary));
+}
+
 html,
 body {
   height: 100%;
   margin: 0;
-  color-scheme: dark;
-  background-color: #050507;
+  background-color: rgb(var(--fc-background));
 }
 
 @media (min-width: 1024px) {
@@ -17,32 +129,38 @@ body {
 }
 
 .bento-card {
-  background-color: #0d0e12;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  background-color: var(--fc-card-bg);
+  box-shadow: var(--fc-card-shadow);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
 .bento-card:hover {
-  border-color: rgba(79, 139, 255, 0.55);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(79, 139, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-color: rgb(var(--fc-primary) / 0.55);
+  box-shadow: var(--fc-card-shadow-hover);
 }
 
 @layer components {
   .btn-primary {
     @apply bg-dark-primary text-dark-on-primary font-semibold hover:bg-dark-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary/70;
-    box-shadow: 0 2px 12px rgba(79, 139, 255, 0.28);
+    box-shadow: 0 2px 12px rgb(var(--fc-primary) / 0.28);
   }
 
   .btn-primary:hover:not(:disabled) {
-    box-shadow: 0 2px 16px rgba(110, 160, 255, 0.42);
+    box-shadow: 0 2px 16px rgb(var(--fc-primary) / 0.42);
   }
 
   .btn-secondary {
-    @apply bg-dark-surface-container-high border border-[#2F3445] text-dark-on-surface font-medium hover:bg-[#242836] hover:border-dark-primary hover:text-dark-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-dark-primary/70;
+    @apply bg-dark-surface-container-high text-dark-on-surface font-medium hover:border-dark-primary hover:text-dark-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-dark-primary/70;
+    border: 1px solid var(--fc-btn-border);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--fc-btn-secondary-hover-bg);
   }
 
   .btn-icon {
-    @apply bg-dark-surface-container border border-[#2F3445] text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:border-dark-primary hover:text-dark-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-dark-primary/70;
+    @apply bg-dark-surface-container text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:border-dark-primary hover:text-dark-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-dark-primary/70;
+    border: 1px solid var(--fc-btn-border);
   }
 }
 
@@ -56,14 +174,14 @@ button:not(:disabled):active {
 }
 
 .dot-matrix-canvas {
-  background-image: radial-gradient(#1a1c24 1.25px, transparent 1.25px);
+  background-image: radial-gradient(var(--fc-dot-css) 1.25px, transparent 1.25px);
   background-size: 20px 20px;
 }
 
-/* Global sleek dark scrollbar (Chrome, Edge, Safari, Firefox) */
+/* Global sleek scrollbar (Chrome, Edge, Safari, Firefox) */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(136, 146, 184, 0.28) transparent;
+  scrollbar-color: var(--fc-scrollbar-track-thumb) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -76,12 +194,12 @@ button:not(:disabled):active {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(79, 139, 255, 0.35);
+  background: rgb(var(--fc-primary) / 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(79, 139, 255, 0.68);
+  background: rgb(var(--fc-primary) / 0.68);
 }
 
 ::-webkit-scrollbar-corner {
@@ -95,7 +213,6 @@ button:not(:disabled):active {
 }
 
 @keyframes ai-dot-wave {
-
   0%,
   60%,
   100% {
@@ -124,12 +241,14 @@ button:not(:disabled):active {
 }
 
 .ai-shimmer-text {
-  background: linear-gradient(90deg,
-      #b4bac9 0%,
-      #ffffff 35%,
-      #38bdf8 50%,
-      #ffffff 65%,
-      #b4bac9 100%);
+  background: linear-gradient(
+    90deg,
+    var(--fc-shimmer-base) 0%,
+    var(--fc-shimmer-peak) 35%,
+    var(--fc-shimmer-accent) 50%,
+    var(--fc-shimmer-peak) 65%,
+    var(--fc-shimmer-base) 100%
+  );
   background-size: 200% auto;
   color: transparent;
   -webkit-background-clip: text;

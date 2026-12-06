@@ -9,5 +9,6 @@ services:
       - .env
     environment:
       - DATABASE_PATH=/app/data/focus-center.db
+      - HOSTNAME=0.0.0.0
     volumes:
       - ./data:/app/data

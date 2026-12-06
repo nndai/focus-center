@@ -1,10 +1,12 @@
 import crypto from "node:crypto";
+import { and, eq, max } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
-import { queryOne, runMutation } from "@/lib/db";
-import type { Task } from "@/lib/types";
+import { getDb, tasks, withWrite } from "@/lib/db";
+import { getAppConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -24,15 +26,18 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await context.params;
-  const existing = await queryOne<Task>(
-    "SELECT * FROM tasks WHERE id = ? AND is_deleted = 0",
-    [id]
-  );
+  const db = await getDb();
+  const existing = db
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.id, id), eq(tasks.is_deleted, 0)))
+    .get();
   if (!existing) {
     return NextResponse.json(
       { error: "Không tìm thấy nhiệm vụ." },
@@ -54,30 +59,35 @@ export async function PATCH(
     const now = new Date().toISOString();
 
     if (data.action === "carry_to_today") {
-      const today = getTodayDateStr();
+      const config = await getAppConfig();
+      const today = getTodayDateStr(new Date(), config.dayResetHour);
       const newId = crypto.randomUUID();
-      const maxRow = await queryOne<{ max_order: number | null }>(
-        "SELECT MAX(sort_order) AS max_order FROM tasks WHERE task_date = ?",
-        [today]
-      );
-      const nextOrder = (maxRow?.max_order ?? 0) + 1;
+      const carried = await withWrite((writeDb) => {
+        const maxRow = writeDb
+          .select({ maxOrder: max(tasks.sort_order) })
+          .from(tasks)
+          .where(eq(tasks.task_date, today))
+          .get();
+        const nextOrder = (maxRow?.maxOrder ?? 0) + 1;
 
-      await runMutation(
-        `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
-         VALUES (?, ?, ?, ?, 'todo', 0, ?, ?, 0, ?, NULL)`,
-        [
-          newId,
-          existing.title,
-          today,
-          existing.scheduled_time,
-          existing.id,
-          nextOrder,
-          now,
-        ]
-      );
-      const carried = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
-        newId,
-      ]);
+        writeDb
+          .insert(tasks)
+          .values({
+            id: newId,
+            title: existing.title,
+            task_date: today,
+            scheduled_time: existing.scheduled_time,
+            status: "todo",
+            reward_claimed: 0,
+            carried_from_id: existing.id,
+            sort_order: nextOrder,
+            is_deleted: 0,
+            created_at: now,
+            completed_at: null,
+          })
+          .run();
+        return writeDb.select().from(tasks).where(eq(tasks.id, newId)).get();
+      });
       return NextResponse.json({ task: carried, carried: true });
     }
 
@@ -90,30 +100,27 @@ export async function PATCH(
     const nextStatus = data.status ?? existing.status;
 
     let nextCompletedAt = existing.completed_at;
-
     if (nextStatus === "done" && existing.status !== "done") {
       nextCompletedAt = now;
     } else if (nextStatus === "todo" && existing.status === "done") {
       nextCompletedAt = null;
     }
 
-    await runMutation(
-      `UPDATE tasks
-       SET title = ?, task_date = ?, scheduled_time = ?, status = ?, completed_at = ?
-       WHERE id = ?`,
-      [
-        nextTitle,
-        nextDate,
-        nextTime,
-        nextStatus,
-        nextCompletedAt,
-        id,
-      ]
-    );
+    const updated = await withWrite((writeDb) => {
+      writeDb
+        .update(tasks)
+        .set({
+          title: nextTitle,
+          task_date: nextDate,
+          scheduled_time: nextTime,
+          status: nextStatus,
+          completed_at: nextCompletedAt,
+        })
+        .where(eq(tasks.id, id))
+        .run();
+      return writeDb.select().from(tasks).where(eq(tasks.id, id)).get();
+    });
 
-    const updated = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
-      id,
-    ]);
     return NextResponse.json({ task: updated });
   } catch {
     return NextResponse.json(
@@ -121,17 +128,22 @@ export async function PATCH(
       { status: 500 }
     );
   }
+  });
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { id } = await context.params;
-  await runMutation("UPDATE tasks SET is_deleted = 1 WHERE id = ?", [id]);
+  await withWrite((writeDb) => {
+    writeDb.update(tasks).set({ is_deleted: 1 }).where(eq(tasks.id, id)).run();
+  });
   return NextResponse.json({ ok: true });
+  });
 }

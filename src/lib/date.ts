@@ -1,15 +1,32 @@
 const VN_TZ = "Asia/Ho_Chi_Minh";
 
 /**
- * Returns YYYY-MM-DD in Asia/Ho_Chi_Minh (UTC+7).
+ * Returns YYYY-MM-DD in Asia/Ho_Chi_Minh (UTC+7), optionally shifted by `dayResetHour` (0..6).
+ * For example, with `dayResetHour = 3`, times from 00:00 to 02:59:59 still belong to the previous logical day.
  */
-export function getTodayDateStr(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
+export function getTodayDateStr(
+  now: Date = new Date(),
+  dayResetHour = 0
+): string {
+  const calendarDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: VN_TZ,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+
+  const safeReset =
+    Number.isFinite(dayResetHour) && dayResetHour > 0
+      ? Math.min(6, Math.floor(dayResetHour))
+      : 0;
+  if (safeReset > 0) {
+    const { hour } = getVnTimeParts(now);
+    if (hour < safeReset) {
+      return addDays(calendarDate, -1);
+    }
+  }
+
+  return calendarDate;
 }
 
 /**
@@ -147,6 +164,31 @@ const WEEKDAY_VI = [
   "Thứ Bảy",
 ];
 
+const WEEKDAY_EN = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+const MONTH_EN_FULL = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
 export function formatVietnameseDate(now: Date = new Date()): string {
   const { year, month, day } = getVnTimeParts(now);
   const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
@@ -155,10 +197,30 @@ export function formatVietnameseDate(now: Date = new Date()): string {
   return `${WEEKDAY_VI[dow]}, ${dd} Tháng ${mm}, ${year}`;
 }
 
-export function getGreetingByHour(hour: number): {
+export function formatDisplayDate(
+  now: Date = new Date(),
+  locale: "en" | "vi" = "en"
+): string {
+  if (locale === "vi") return formatVietnameseDate(now);
+  const { year, month, day } = getVnTimeParts(now);
+  const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const dd = String(day).padStart(2, "0");
+  return `${WEEKDAY_EN[dow]}, ${MONTH_EN_FULL[month - 1]} ${dd}, ${year}`;
+}
+
+export function getGreetingByHour(
+  hour: number,
+  locale: "en" | "vi" = "vi"
+): {
   text: string;
   icon: "sunrise" | "sun" | "sunset" | "moon";
 } {
+  if (locale === "en") {
+    if (hour >= 5 && hour < 12) return { text: "Good morning", icon: "sunrise" };
+    if (hour >= 12 && hour < 14) return { text: "Good afternoon", icon: "sun" };
+    if (hour >= 14 && hour < 18) return { text: "Good afternoon", icon: "sunset" };
+    return { text: "Good evening", icon: "moon" };
+  }
   if (hour >= 5 && hour < 12) return { text: "Chào buổi sáng", icon: "sunrise" };
   if (hour >= 12 && hour < 14) return { text: "Chào buổi trưa", icon: "sun" };
   if (hour >= 14 && hour < 18) return { text: "Chào buổi chiều", icon: "sunset" };

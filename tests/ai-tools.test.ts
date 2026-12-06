@@ -165,10 +165,10 @@ describe("Consolidated AI Tools (5 compact English tools)", () => {
   });
 
   it("returns accurate Vietnamese SSE labels for tool + action pairs", () => {
-    expect(getToolStatusLabel("tasks", { action: "create" })).toBe("Đang tạo nhiệm vụ");
-    expect(getToolStatusLabel("youtube", { action: "play" })).toBe("Đang phát nhạc YouTube");
-    expect(getToolStatusLabel("memory", { action: "update" })).toBe("Đang cập nhật ghi nhớ");
-    expect(getToolStatusLabel("analytics", { period: "week" })).toBe("Đang xem thống kê");
+    expect(getToolStatusLabel("tasks", { action: "create" }, "vi")).toBe("Đang tạo nhiệm vụ");
+    expect(getToolStatusLabel("youtube", { action: "play" }, "vi")).toBe("Đang phát nhạc YouTube");
+    expect(getToolStatusLabel("memory", { action: "update" }, "vi")).toBe("Đang cập nhật ghi nhớ");
+    expect(getToolStatusLabel("analytics", { period: "week" }, "vi")).toBe("Đang xem thống kê");
   });
 
   it("enforces memory cap (auto-prunes oldest), memory char limit, and note date range limit", async () => {

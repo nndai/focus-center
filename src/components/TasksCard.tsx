@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import { addDays } from "@/lib/date";
+import { useI18n } from "@/lib/i18n";
 import type { Task } from "@/lib/types";
 
 function formatShortDate(dateStr: string): string {
@@ -25,6 +26,7 @@ function formatShortDate(dateStr: string): string {
  * Daily task checklist card supporting inline CRUD, date navigation, and carrying over unfinished tasks.
  */
 export function TasksCard() {
+  const { t } = useI18n();
   const {
     todayDate,
     selectedDate,
@@ -104,7 +106,7 @@ export function TasksCard() {
         <header className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="font-mono text-[11px] uppercase text-dark-outline">
-              NHIỆM VỤ
+              {t.tasks.title}
             </h2>
             <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-dark-primary/10 text-dark-primary tabular-nums">
               {doneCount}/{totalCount}
@@ -113,7 +115,7 @@ export function TasksCard() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(addDays(selectedDate, -1))}
-                aria-label="Ngày trước"
+                aria-label={t.tasks.prevDayAria}
                 className="w-5 h-5 rounded btn-icon flex items-center justify-center"
               >
                 <ChevronLeft className="w-3 h-3" />
@@ -127,12 +129,12 @@ export function TasksCard() {
                     : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
                 }`}
               >
-                {isToday ? "HÔM NAY" : formatShortDate(selectedDate)}
+                {isToday ? t.common.today : formatShortDate(selectedDate)}
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDate(addDays(selectedDate, 1))}
-                aria-label="Ngày sau"
+                aria-label={t.tasks.nextDayAria}
                 className="w-5 h-5 rounded btn-icon flex items-center justify-center"
               >
                 <ChevronRight className="w-3 h-3" />
@@ -146,7 +148,7 @@ export function TasksCard() {
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded btn-secondary text-xs transition-colors shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Thêm</span>
+            <span>{t.tasks.add}</span>
           </button>
         </header>
 
@@ -159,14 +161,14 @@ export function TasksCard() {
                 onClick={() => setShowYesterdayList((v) => !v)}
                 className="text-[11px] text-dark-secondary hover:underline text-left"
               >
-                Còn {yesterdayUnfinished.length} việc hôm qua chưa xong
+                {t.tasks.yesterdayUnfinished(yesterdayUnfinished.length)}
               </button>
               <button
                 type="button"
                 onClick={carryAllYesterday}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded btn-primary text-[11px] transition-colors shrink-0"
               >
-                <span>Dời sang hôm nay</span>
+                <span>{t.tasks.carryAll}</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             </div>
@@ -183,7 +185,7 @@ export function TasksCard() {
                       onClick={() => carryTaskToToday(yt.id)}
                       className="text-[11px] text-dark-primary hover:underline shrink-0"
                     >
-                      Dời
+                      {t.tasks.carryOne}
                     </button>
                   </div>
                 ))}
@@ -200,21 +202,21 @@ export function TasksCard() {
               autoFocus
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Nhập nhiệm vụ..."
+              placeholder={t.tasks.inputPlaceholder}
               className="flex-1 min-w-0 rounded bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
             />
             <input
               type="time"
               value={newTime}
               onChange={(e) => setNewTime(e.target.value)}
-              title="Giờ hẹn (tùy chọn)"
+              title={t.tasks.timeTitle}
               className="w-20 rounded bg-dark-surface-container border border-dark-outline-variant px-1.5 py-1.5 font-mono text-[11px] text-dark-on-surface focus:border-dark-primary focus:outline-none"
             />
             <button
               type="submit"
               className="px-2.5 py-1.5 rounded btn-primary text-xs shrink-0"
             >
-              Lưu
+              {t.common.save}
             </button>
           </form>
         )}
@@ -223,7 +225,7 @@ export function TasksCard() {
         <div className="flex flex-col gap-1 min-h-[210px] max-h-[240px] overflow-y-auto custom-scroll pr-1">
           {tasksForSelectedDate.length === 0 ? (
             <p className="text-xs text-dark-outline py-3 text-center">
-              Chưa có nhiệm vụ cho ngày {formatShortDate(selectedDate)}.
+              {t.tasks.emptyForDate(formatShortDate(selectedDate))}
             </p>
           ) : (
             tasksForSelectedDate.map((task) => {
@@ -250,7 +252,7 @@ export function TasksCard() {
                       type="button"
                       onClick={() => saveEdit(task.id)}
                       className="p-1 text-success hover:bg-dark-surface-container rounded"
-                      aria-label="Lưu sửa"
+                      aria-label={t.tasks.saveEditAria}
                     >
                       <Check className="w-3.5 h-3.5" />
                     </button>
@@ -258,7 +260,7 @@ export function TasksCard() {
                       type="button"
                       onClick={() => setEditingId(null)}
                       className="p-1 text-dark-outline hover:text-dark-on-surface rounded"
-                      aria-label="Hủy sửa"
+                      aria-label={t.tasks.cancelEditAria}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -299,7 +301,7 @@ export function TasksCard() {
                     </span>
                     {task.carried_from_id && (
                       <span className="font-mono text-[10px] text-dark-outline shrink-0">
-                        • dời
+                        {t.tasks.carriedTag}
                       </span>
                     )}
                     {task.scheduled_time && (
@@ -313,7 +315,7 @@ export function TasksCard() {
                     <button
                       type="button"
                       onClick={() => startEdit(task)}
-                      aria-label="Sửa nhiệm vụ"
+                      aria-label={t.tasks.editAria}
                       className="p-1 rounded text-dark-outline hover:text-dark-primary shrink-0"
                     >
                       <Pencil className="w-3 h-3" />
@@ -321,7 +323,7 @@ export function TasksCard() {
                     <button
                       type="button"
                       onClick={() => deleteTask(task.id)}
-                      aria-label="Xóa nhiệm vụ"
+                      aria-label={t.tasks.deleteAria}
                       className="p-1 rounded text-dark-outline hover:text-red-400 shrink-0"
                     >
                       <Trash2 className="w-3 h-3" />

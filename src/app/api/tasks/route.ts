@@ -1,9 +1,21 @@
 import crypto from "node:crypto";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  isNotNull,
+  lte,
+  max,
+  notInArray,
+} from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { addDays, getTodayDateStr } from "@/lib/date";
-import { queryAll, queryOne, runMutation } from "@/lib/db";
+import { getDb, tasks, withWrite } from "@/lib/db";
+import { getAppConfig } from "@/lib/settings";
 import type { Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +38,7 @@ const BatchTaskSchema = z.object({
 });
 
 export async function GET(request: Request) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -34,54 +47,76 @@ export async function GET(request: Request) {
   const dateParam = searchParams.get("date");
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
-  const today = getTodayDateStr();
+  const config = await getAppConfig();
+  const today = getTodayDateStr(new Date(), config.dayResetHour);
+  const db = await getDb();
 
   if (fromParam && toParam) {
-    const tasks = await queryAll<Task>(
-      `SELECT * FROM tasks
-       WHERE is_deleted = 0 AND task_date >= ? AND task_date <= ?
-       ORDER BY task_date ASC, sort_order ASC, created_at ASC`,
-      [fromParam, toParam]
-    );
-    return NextResponse.json({ tasks });
+    const taskList = db
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.is_deleted, 0),
+          gte(tasks.task_date, fromParam),
+          lte(tasks.task_date, toParam)
+        )
+      )
+      .orderBy(asc(tasks.task_date), asc(tasks.sort_order), asc(tasks.created_at))
+      .all();
+    return NextResponse.json({ tasks: taskList });
   }
 
   const targetDate = dateParam || today;
-  const tasks = await queryAll<Task>(
-    `SELECT * FROM tasks
-     WHERE is_deleted = 0 AND task_date = ?
-     ORDER BY sort_order ASC, created_at ASC`,
-    [targetDate]
-  );
+  const taskList = db
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.is_deleted, 0), eq(tasks.task_date, targetDate)))
+    .orderBy(asc(tasks.sort_order), asc(tasks.created_at))
+    .all();
 
   let yesterdayUnfinished: Task[] = [];
   if (targetDate === today) {
     const yesterday = addDays(today, -1);
-    yesterdayUnfinished = await queryAll<Task>(
-      `SELECT y.* FROM tasks y
-       WHERE y.is_deleted = 0
-         AND y.task_date = ?
-         AND y.status = 'todo'
-         AND NOT EXISTS (
-           SELECT 1 FROM tasks c
-           WHERE c.carried_from_id = y.id AND c.is_deleted = 0
-         )
-       ORDER BY y.sort_order ASC, y.created_at ASC`,
-      [yesterday]
-    );
+    const carriedIds = db
+      .select({ carriedFromId: tasks.carried_from_id })
+      .from(tasks)
+      .where(and(isNotNull(tasks.carried_from_id), eq(tasks.is_deleted, 0)))
+      .all()
+      .map((r) => r.carriedFromId)
+      .filter((v): v is string => Boolean(v));
+
+    const conditions = [
+      eq(tasks.is_deleted, 0),
+      eq(tasks.task_date, yesterday),
+      eq(tasks.status, "todo"),
+    ];
+    if (carriedIds.length > 0) {
+      conditions.push(notInArray(tasks.id, carriedIds));
+    }
+
+    yesterdayUnfinished = db
+      .select()
+      .from(tasks)
+      .where(and(...conditions))
+      .orderBy(asc(tasks.sort_order), asc(tasks.created_at))
+      .all();
   }
 
-  return NextResponse.json({ tasks, yesterdayUnfinished });
+  return NextResponse.json({ tasks: taskList, yesterdayUnfinished });
+  });
 }
 
 export async function POST(request: Request) {
+  return withApiLog("tasks", request, async () => {
   if (!(await isOwnerSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
     const body = await request.json();
-    const today = getTodayDateStr();
+    const config = await getAppConfig();
+    const today = getTodayDateStr(new Date(), config.dayResetHour);
 
     const batchParsed = BatchTaskSchema.safeParse(body);
     const items = batchParsed.success
@@ -89,27 +124,40 @@ export async function POST(request: Request) {
       : [SingleTaskSchema.parse(body)];
 
     const now = new Date().toISOString();
-    const created: Task[] = [];
+    const created = await withWrite((db) => {
+      const rows: Task[] = [];
+      for (const item of items) {
+        const taskDate = item.task_date || today;
+        const maxRow = db
+          .select({ maxOrder: max(tasks.sort_order) })
+          .from(tasks)
+          .where(eq(tasks.task_date, taskDate))
+          .get();
+        const nextOrder = (maxRow?.maxOrder ?? 0) + 1;
+        const id = crypto.randomUUID();
+        const scheduledTime = item.scheduled_time ?? null;
 
-    for (const item of items) {
-      const taskDate = item.task_date || today;
-      const maxRow = await queryOne<{ max_order: number | null }>(
-        "SELECT MAX(sort_order) AS max_order FROM tasks WHERE task_date = ?",
-        [taskDate]
-      );
-      const nextOrder = (maxRow?.max_order ?? 0) + 1;
-      const id = crypto.randomUUID();
-      const scheduledTime = item.scheduled_time ?? null;
+        db.insert(tasks)
+          .values({
+            id,
+            title: item.title,
+            task_date: taskDate,
+            scheduled_time: scheduledTime,
+            status: "todo",
+            reward_claimed: 0,
+            carried_from_id: null,
+            sort_order: nextOrder,
+            is_deleted: 0,
+            created_at: now,
+            completed_at: null,
+          })
+          .run();
 
-      await runMutation(
-        `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
-         VALUES (?, ?, ?, ?, 'todo', 0, NULL, ?, 0, ?, NULL)`,
-        [id, item.title, taskDate, scheduledTime, nextOrder, now]
-      );
-
-      const row = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [id]);
-      if (row) created.push(row);
-    }
+        const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
+        if (row) rows.push(row);
+      }
+      return rows;
+    });
 
     return NextResponse.json(
       { tasks: created, task: created[0] },
@@ -121,4 +169,5 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  });
 }

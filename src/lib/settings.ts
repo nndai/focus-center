@@ -1,4 +1,5 @@
-import { queryOne, runMutation } from "@/lib/db";
+import { eq } from "drizzle-orm";
+import { appSettings, getDb, withWrite } from "@/lib/db";
 
 export interface WeatherConfig {
   city: string;
@@ -31,6 +32,7 @@ export interface AppConfig {
   ownerName: string;
   weather: WeatherConfig;
   pomodoro: PomodoroConfig;
+  dayResetHour: number;
   ai: AiConfig;
   guestAi: AiConfig;
   limits: AiLimitsConfig;
@@ -43,10 +45,12 @@ function readPositiveInt(raw: string | undefined, fallback: number): number {
 }
 
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
-  const row = await queryOne<{ value_json: string }>(
-    "SELECT value_json FROM app_settings WHERE key = ?",
-    [key]
-  );
+  const db = await getDb();
+  const row = db
+    .select({ value_json: appSettings.value_json })
+    .from(appSettings)
+    .where(eq(appSettings.key, key))
+    .get();
   if (!row) return fallback;
   try {
     return JSON.parse(row.value_json) as T;
@@ -57,12 +61,16 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
 
 export async function setSetting<T>(key: string, value: T): Promise<void> {
   const now = new Date().toISOString();
-  await runMutation(
-    `INSERT INTO app_settings (key, value_json, updated_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
-    [key, JSON.stringify(value), now]
-  );
+  const valueJson = JSON.stringify(value);
+  await withWrite((db) => {
+    db.insert(appSettings)
+      .values({ key, value_json: valueJson, updated_at: now })
+      .onConflictDoUpdate({
+        target: appSettings.key,
+        set: { value_json: valueJson, updated_at: now },
+      })
+      .run();
+  });
 }
 
 /**
@@ -114,11 +122,17 @@ export async function getAppConfig(): Promise<AppConfig> {
   };
 
   const chatContextEpoch = await getSetting<number>("chat_context_epoch", 1);
+  const rawDayReset = await getSetting<number>("day_reset_hour", 0);
+  const dayResetHour =
+    Number.isFinite(rawDayReset) && rawDayReset >= 0 && rawDayReset <= 6
+      ? Math.floor(rawDayReset)
+      : 0;
 
   return {
     ownerName,
     weather,
     pomodoro,
+    dayResetHour,
     ai,
     guestAi,
     limits,

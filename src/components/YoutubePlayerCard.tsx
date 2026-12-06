@@ -3,11 +3,13 @@
 import React, { useEffect, useState } from "react";
 import { ListMusic, Play, Plus, Trash2, X } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Compact YouTube embed player with a saved playlist modal and AI-triggered playback support.
  */
 export function YoutubePlayerCard() {
+  const { t } = useI18n();
   const {
     youtubeTracks,
     addYoutubeTrack,
@@ -76,7 +78,7 @@ export function YoutubePlayerCard() {
     setError(null);
     const res = await addYoutubeTrack(urlInput.trim(), titleInput.trim());
     if (!res.ok) {
-      setError(res.error ?? "Link không hợp lệ.");
+      setError(res.error ?? t.youtube.invalidLink);
       return;
     }
     setUrlInput("");
@@ -89,7 +91,7 @@ export function YoutubePlayerCard() {
       <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2">
         <header className="flex items-center justify-between gap-2">
           <h2 className="font-mono text-[11px] uppercase text-dark-outline truncate">
-            ÂM NHẠC
+            {t.youtube.title}
           </h2>
           <button
             type="button"
@@ -100,7 +102,7 @@ export function YoutubePlayerCard() {
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded btn-secondary text-[11px] transition-colors shrink-0"
           >
             <ListMusic className="w-3 h-3" />
-            <span>Danh sách</span>
+            <span>{t.youtube.playlistBtn}</span>
           </button>
         </header>
 
@@ -123,7 +125,7 @@ export function YoutubePlayerCard() {
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-xs text-dark-outline">
-              Chưa có video YouTube nào
+              {t.youtube.emptyVideo}
             </div>
           )}
         </div>
@@ -145,10 +147,10 @@ export function YoutubePlayerCard() {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-headline text-base font-semibold text-dark-on-surface">
-                  Danh sách nhạc YouTube
+                  {t.youtube.modalTitle}
                 </h2>
                 <p className="font-mono text-[11px] text-dark-outline">
-                  {youtubeTracks.length} kênh đã lưu
+                  {t.youtube.savedChannels(youtubeTracks.length)}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -161,7 +163,7 @@ export function YoutubePlayerCard() {
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded btn-primary text-xs transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm link</span>
+                  <span>{t.youtube.addLink}</span>
                 </button>
                 <button
                   type="button"
@@ -169,7 +171,7 @@ export function YoutubePlayerCard() {
                     setModalOpen(false);
                     setShowAdd(false);
                   }}
-                  aria-label="Đóng danh sách nhạc"
+                  aria-label={t.youtube.closeAria}
                   className="w-8 h-8 rounded btn-icon flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
@@ -187,7 +189,7 @@ export function YoutubePlayerCard() {
                   autoFocus
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder="Dán link YouTube (watch, youtu.be, live)..."
+                  placeholder={t.youtube.urlPlaceholder}
                   className="w-full rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
                 />
                 <div className="flex items-center gap-2">
@@ -195,14 +197,14 @@ export function YoutubePlayerCard() {
                     type="text"
                     value={titleInput}
                     onChange={(e) => setTitleInput(e.target.value)}
-                    placeholder="Tên gợi nhớ (tùy chọn)..."
+                    placeholder={t.youtube.titlePlaceholder}
                     className="flex-1 min-w-0 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
                   />
                   <button
                     type="submit"
                     className="px-3 py-1.5 rounded btn-primary text-xs shrink-0"
                   >
-                    Lưu
+                    {t.common.save}
                   </button>
                 </div>
                 {error && <p className="text-[11px] text-red-400">{error}</p>}
@@ -239,7 +241,7 @@ export function YoutubePlayerCard() {
                       <button
                         type="button"
                         onClick={() => deleteYoutubeTrack(track.id)}
-                        aria-label="Xóa kênh nhạc"
+                        aria-label={t.youtube.deleteTrackAria}
                         className="p-1 text-dark-outline hover:text-red-400 shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

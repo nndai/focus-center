@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { withApiLog } from "@/lib/api-log";
 import { getVnTimeParts } from "@/lib/date";
 import { getAppConfig } from "@/lib/settings";
 
@@ -49,7 +50,8 @@ function buildFallbackWeather(city: string): WeatherPayload {
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  return withApiLog("weather", request, async () => {
   const config = await getAppConfig();
   const { city, lat, lon } = config.weather;
   const cacheKey = `${lat.toFixed(3)},${lon.toFixed(3)},${city}`;
@@ -126,4 +128,5 @@ export async function GET() {
   } catch {
     return NextResponse.json(buildFallbackWeather(city));
   }
+  });
 }

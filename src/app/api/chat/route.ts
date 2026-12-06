@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
+import { and, count, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { z } from "zod";
 import {
   buildOwnerSystemPrompt,
-  GUEST_SYSTEM_PROMPT,
+  getGuestSystemPrompt,
 } from "@/lib/ai/system-prompt";
 import {
   AI_DB_TOOLS,
@@ -13,11 +14,18 @@ import {
   getToolStatusLabel,
   type AiClientAction,
 } from "@/lib/ai/tools";
+import { withApiLog } from "@/lib/api-log";
 import { isOwnerSession } from "@/lib/auth";
 import { getTodayDateStr } from "@/lib/date";
-import { queryAll, queryOne, runMutation } from "@/lib/db";
+import { chatMessages, getDb, memories, tasks, withWrite } from "@/lib/db";
+import { logger } from "@/lib/logger";
+import {
+  consumeGuestQuota,
+  getClientIp,
+  getGuestRemaining,
+} from "@/lib/rate-limit";
 import { getAppConfig, getSetting, setSetting } from "@/lib/settings";
-import type { ChatMessage, MemoryItem } from "@/lib/types";
+import type { ChatMessage } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -68,9 +76,13 @@ async function compactHistoryWithSummary(
   }
 
   try {
-    const existingMemories = await queryAll<MemoryItem>(
-      "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 20"
-    );
+    const db = await getDb();
+    const existingMemories = db
+      .select()
+      .from(memories)
+      .orderBy(desc(memories.updated_at))
+      .limit(20)
+      .all();
     const memText =
       existingMemories.length > 0
         ? existingMemories
@@ -170,107 +182,83 @@ Return strict JSON only:
   }
 }
 
-const guestRateMap = new Map<string, { date: string; count: number }>();
-
-function getGuestLimit(): number {
-  const n = Number(process.env.GUEST_AI_DAILY_LIMIT);
-  return Number.isFinite(n) && n > 0 ? n : 5;
-}
-
-function getClientIp(request: Request): string {
-  const fwd = request.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return request.headers.get("x-real-ip") || "local-guest";
-}
-
-function getGuestRemaining(ip: string): number {
-  const today = getTodayDateStr();
-  const entry = guestRateMap.get(ip);
-  const limit = getGuestLimit();
-  if (!entry || entry.date !== today) return limit;
-  return Math.max(0, limit - entry.count);
-}
-
-function consumeGuestQuota(ip: string): number {
-  const today = getTodayDateStr();
-  const limit = getGuestLimit();
-  const entry = guestRateMap.get(ip);
-  if (!entry || entry.date !== today) {
-    guestRateMap.set(ip, { date: today, count: 1 });
-    return limit - 1;
-  }
-  entry.count += 1;
-  guestRateMap.set(ip, entry);
-  return Math.max(0, limit - entry.count);
-}
-
 function sseEncode(event: Record<string, unknown>): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
 }
 
 export async function GET(request: Request) {
-  const isOwner = await isOwnerSession();
-  const config = await getAppConfig();
+  return withApiLog("chat", request, async () => {
+    const isOwner = await isOwnerSession();
+    const config = await getAppConfig();
 
-  if (!isOwner) {
-    const ip = getClientIp(request);
+    if (!isOwner) {
+      const ip = getClientIp(request);
+      return NextResponse.json({
+        mode: "guest",
+        remainingMessages: getGuestRemaining(ip),
+        aiConfigured: Boolean(config.guestAi.apiKey),
+      });
+    }
+
+    const aiConfigured = Boolean(config.ai.apiKey);
+
+    const today = getTodayDateStr(new Date(), config.dayResetHour);
+    const db = await getDb();
+    const messages = db
+      .select()
+      .from(chatMessages)
+      .orderBy(desc(chatMessages.created_at))
+      .limit(100)
+      .all()
+      .reverse();
+
+    const memRow = db.select({ cnt: count() }).from(memories).get();
+    const todayTasks = db
+      .select({ status: tasks.status })
+      .from(tasks)
+      .where(and(eq(tasks.is_deleted, 0), eq(tasks.task_date, today)))
+      .all();
+
+    const todayTotal = todayTasks.length;
+    const todayDone = todayTasks.filter((t) => t.status === "done").length;
+
     return NextResponse.json({
-      mode: "guest",
-      remainingMessages: getGuestRemaining(ip),
-      aiConfigured: Boolean(config.guestAi.apiKey),
+      mode: "owner",
+      messages,
+      contextEpoch: config.chatContextEpoch,
+      memoryCount: memRow?.cnt ?? 0,
+      todayDone,
+      todayTotal,
+      aiConfigured,
     });
-  }
-
-  const aiConfigured = Boolean(config.ai.apiKey);
-
-  const today = getTodayDateStr();
-  const messages = await queryAll<ChatMessage>(
-    `SELECT * FROM (
-       SELECT * FROM chat_messages ORDER BY created_at DESC LIMIT 100
-     ) ORDER BY created_at ASC`
-  );
-  const memRow = await queryOne<{ cnt: number }>(
-    "SELECT COUNT(*) AS cnt FROM memories"
-  );
-  const taskStats = await queryOne<{ total: number; done: number }>(
-    `SELECT COUNT(*) AS total,
-            SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done
-     FROM tasks WHERE is_deleted = 0 AND task_date = ?`,
-    [today]
-  );
-
-  return NextResponse.json({
-    mode: "owner",
-    messages,
-    contextEpoch: config.chatContextEpoch,
-    memoryCount: memRow?.cnt ?? 0,
-    todayDone: taskStats?.done ?? 0,
-    todayTotal: taskStats?.total ?? 0,
-    aiConfigured,
   });
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isOwnerSession())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  try {
-    const body = await request.json();
-    if (body?.action === "reset_context") {
-      const config = await getAppConfig();
-      const nextEpoch = config.chatContextEpoch + 1;
-      await setSetting("chat_context_epoch", nextEpoch);
-      return NextResponse.json({ contextEpoch: nextEpoch });
+  return withApiLog("chat", request, async () => {
+    if (!(await isOwnerSession())) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "Bad request" }, { status: 400 });
-  }
+
+    try {
+      const body = await request.json();
+      if (body?.action === "reset_context") {
+        const config = await getAppConfig();
+        const nextEpoch = config.chatContextEpoch + 1;
+        await setSetting("chat_context_epoch", nextEpoch);
+        logger.info("chat", "owner_context_reset", { contextEpoch: nextEpoch });
+        return NextResponse.json({ contextEpoch: nextEpoch });
+      }
+      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    } catch {
+      return NextResponse.json({ error: "Bad request" }, { status: 400 });
+    }
+  });
 }
 
 const PostChatSchema = z.object({
   message: z.string().trim().min(1).max(4000),
+  locale: z.enum(["en", "vi"]).optional(),
   guestHistory: z
     .array(
       z.object({
@@ -283,48 +271,61 @@ const PostChatSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const isOwner = await isOwnerSession();
-  const config = await getAppConfig();
+  return withApiLog("chat", request, async () => {
+    const isOwner = await isOwnerSession();
+    const config = await getAppConfig();
+    const ip = getClientIp(request);
+    const chatStart = Date.now();
 
-  let parsedBody: z.infer<typeof PostChatSchema>;
-  try {
-    const json = await request.json();
-    parsedBody = PostChatSchema.parse(json);
-  } catch {
-    return NextResponse.json(
-      { error: "Tin nhắn không hợp lệ." },
-      { status: 400 }
-    );
-  }
-
-  // GUEST MODE (rate-limited, zero DB access, separate GUEST_AI_API_KEY)
-  if (!isOwner) {
-    if (parsedBody.message.length > config.limits.guestMaxInputChars) {
+    let parsedBody: z.infer<typeof PostChatSchema>;
+    try {
+      const json = await request.json();
+      parsedBody = PostChatSchema.parse(json);
+    } catch {
       return NextResponse.json(
-        {
-          error: `Chế độ thử giới hạn tối đa ${config.limits.guestMaxInputChars} ký tự mỗi tin nhắn.`,
-        },
+        { error: "Invalid message." },
         { status: 400 }
       );
     }
 
-    const ip = getClientIp(request);
-    if (getGuestRemaining(ip) <= 0) {
-      return NextResponse.json(
-        {
-          error:
-            "Bạn đã dùng hết lượt chat thử hôm nay. Mở Settings (Ctrl + ,) để đăng nhập chế độ Chủ sở hữu.",
-        },
-        { status: 429 }
-      );
-    }
-    const remaining = consumeGuestQuota(ip);
+    const locale = parsedBody.locale ?? "en";
+
+    // GUEST MODE (rate-limited, zero DB access, separate GUEST_AI_API_KEY)
+    if (!isOwner) {
+      if (parsedBody.message.length > config.limits.guestMaxInputChars) {
+        return NextResponse.json(
+          {
+            error:
+              locale === "vi"
+                ? `Chế độ thử giới hạn tối đa ${config.limits.guestMaxInputChars} ký tự mỗi tin nhắn.`
+                : `Guest mode limits messages to ${config.limits.guestMaxInputChars} characters.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (getGuestRemaining(ip) <= 0) {
+        logger.warn("chat", "guest_quota_exceeded", { ip });
+        return NextResponse.json(
+          {
+            error:
+              locale === "vi"
+                ? "Bạn đã dùng hết lượt chat thử hôm nay. Mở Settings (Ctrl + ,) để đăng nhập chế độ Chủ sở hữu."
+                : "Daily guest message limit reached. Open Settings (Ctrl + ,) to unlock Owner mode.",
+          },
+          { status: 429 }
+        );
+      }
+      const remaining = consumeGuestQuota(ip);
 
     const stream = new ReadableStream({
       async start(controller) {
         let reply = "";
         if (!config.guestAi.apiKey) {
-          reply = `Bạn đang ở **Chế độ dùng thử** (còn ${remaining} lượt hôm nay, hiện chưa cấu hình \`GUEST_AI_API_KEY\` trên máy chủ).\n\nMở khóa **Chế độ Chủ sở hữu** trong Settings (\`Ctrl + ,\`) để sử dụng đầy đủ Trợ lý AI với dữ liệu cá nhân.`;
+          reply =
+            locale === "vi"
+              ? `Bạn đang ở **Chế độ dùng thử** (còn ${remaining} lượt hôm nay, hiện chưa cấu hình \`GUEST_AI_API_KEY\` trên máy chủ).\n\nMở khóa **Chế độ Chủ sở hữu** trong Settings (\`Ctrl + ,\`) để sử dụng đầy đủ Trợ lý AI với dữ liệu cá nhân.`
+              : `You are in **Guest Mode** (${remaining} messages left today; \`GUEST_AI_API_KEY\` is not configured on the server).\n\nUnlock **Owner Mode** in Settings (\`Ctrl + ,\`) to use the full AI Assistant with your personal data.`;
           controller.enqueue(sseEncode({ type: "delta", content: reply }));
         } else {
           try {
@@ -340,25 +341,53 @@ export async function POST(request: Request) {
               messages: [
                 {
                   role: "system",
-                  content: GUEST_SYSTEM_PROMPT,
+                  content: getGuestSystemPrompt(locale),
                 },
                 ...(parsedBody.guestHistory ?? []).slice(-6),
                 { role: "user", content: parsedBody.message },
               ],
             });
+            const maxGuestChars = config.limits.guestMaxOutputTokens * 4;
             for await (const chunk of completion) {
               const delta = chunk.choices[0]?.delta?.content ?? "";
               if (delta) {
-                reply += delta;
-                controller.enqueue(sseEncode({ type: "delta", content: delta }));
+                const remainingChars = maxGuestChars - reply.length;
+                if (remainingChars <= 0) {
+                  completion.controller.abort();
+                  break;
+                }
+                const slice =
+                  delta.length > remainingChars
+                    ? delta.slice(0, remainingChars)
+                    : delta;
+                reply += slice;
+                controller.enqueue(sseEncode({ type: "delta", content: slice }));
+                if (reply.length >= maxGuestChars) {
+                  completion.controller.abort();
+                  break;
+                }
               }
             }
-          } catch {
+          } catch (err) {
+            logger.error("chat", "guest_ai_error", {
+              ip,
+              model: config.guestAi.model,
+              durationMs: Date.now() - chatStart,
+              error: err,
+            });
             reply =
               "Không thể kết nối tới AI Provider lúc này. Vui lòng thử lại sau.";
             controller.enqueue(sseEncode({ type: "delta", content: reply }));
           }
         }
+
+        logger.info("chat", "guest_chat_done", {
+          ip,
+          model: config.guestAi.model,
+          remainingMessages: remaining,
+          replyChars: reply.length,
+          durationMs: Date.now() - chatStart,
+        });
 
         controller.enqueue(
           sseEncode({
@@ -392,11 +421,17 @@ export async function POST(request: Request) {
   const userMsgId = crypto.randomUUID();
   const userCreatedAt = new Date().toISOString();
 
-  await runMutation(
-    `INSERT INTO chat_messages (id, role, content, context_epoch, created_at)
-     VALUES (?, 'user', ?, ?, ?)`,
-    [userMsgId, parsedBody.message, epoch, userCreatedAt]
-  );
+  await withWrite((db) => {
+    db.insert(chatMessages)
+      .values({
+        id: userMsgId,
+        role: "user",
+        content: parsedBody.message,
+        context_epoch: epoch,
+        created_at: userCreatedAt,
+      })
+      .run();
+  });
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -416,14 +451,15 @@ export async function POST(request: Request) {
             timeout: config.limits.aiTimeoutMs,
           });
 
-          const epochRows = await queryAll<ChatMessage>(
-            `SELECT * FROM (
-               SELECT * FROM chat_messages
-               WHERE context_epoch = ?
-               ORDER BY created_at DESC LIMIT 60
-             ) ORDER BY created_at ASC`,
-            [epoch]
-          );
+          const db = await getDb();
+          const epochRows = db
+            .select()
+            .from(chatMessages)
+            .where(eq(chatMessages.context_epoch, epoch))
+            .orderBy(desc(chatMessages.created_at))
+            .limit(60)
+            .all()
+            .reverse();
 
           const { recentRows, summary } = await compactHistoryWithSummary(
             client,
@@ -436,7 +472,9 @@ export async function POST(request: Request) {
 
           const systemPrompt = await buildOwnerSystemPrompt(
             config.ownerName,
-            summary
+            summary,
+            locale,
+            config.dayResetHour
           );
           const messages: ChatCompletionMessageParam[] = [
             { role: "system", content: systemPrompt },
@@ -485,7 +523,7 @@ export async function POST(request: Request) {
                   sseEncode({
                     type: "tool",
                     name: tc.function.name,
-                    label: getToolStatusLabel(tc.function.name, args),
+                    label: getToolStatusLabel(tc.function.name, args, locale),
                   })
                 );
                 const { result, mutated, clientAction: nextAction } =
@@ -519,7 +557,20 @@ export async function POST(request: Request) {
               })
             );
           }
+          logger.info("chat", "owner_chat_done", {
+            model: config.ai.model,
+            epoch,
+            toolCalls: totalToolCalls,
+            mutated: Array.from(mutatedSet),
+            durationMs: Date.now() - chatStart,
+          });
         } catch (err) {
+          logger.error("chat", "owner_ai_error", {
+            model: config.ai.model,
+            epoch,
+            durationMs: Date.now() - chatStart,
+            error: err,
+          });
           finalReply = `Không thể kết nối AI Provider: ${
             err instanceof Error ? err.message : "Lỗi không xác định"
           }`;
@@ -529,11 +580,17 @@ export async function POST(request: Request) {
 
       const assistantId = crypto.randomUUID();
       const assistantCreatedAt = new Date().toISOString();
-      await runMutation(
-        `INSERT INTO chat_messages (id, role, content, context_epoch, created_at)
-         VALUES (?, 'assistant', ?, ?, ?)`,
-        [assistantId, finalReply, epoch, assistantCreatedAt]
-      );
+      await withWrite((db) => {
+        db.insert(chatMessages)
+          .values({
+            id: assistantId,
+            role: "assistant",
+            content: finalReply,
+            context_epoch: epoch,
+            created_at: assistantCreatedAt,
+          })
+          .run();
+      });
 
       controller.enqueue(
         sseEncode({
@@ -559,5 +616,6 @@ export async function POST(request: Request) {
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
     },
+  });
   });
 }

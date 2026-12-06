@@ -1,10 +1,31 @@
 import crypto from "node:crypto";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lte,
+  max,
+  notInArray,
+} from "drizzle-orm";
 import type { ChatCompletionTool } from "openai/resources/chat/completions";
 import { computeAnalytics } from "@/lib/analytics";
 import { getTodayDateStr } from "@/lib/date";
-import { queryAll, queryOne, runMutation } from "@/lib/db";
+import {
+  dailyNotes,
+  getDb,
+  memories,
+  tasks,
+  withWrite,
+  youtubeTracks,
+} from "@/lib/db";
 import { getAppConfig } from "@/lib/settings";
-import type { DailyNote, MemoryItem, Task, YoutubeTrack } from "@/lib/types";
+import type { MemoryItem, Task, YoutubeTrack } from "@/lib/types";
+import type { Locale } from "@/lib/i18n/types";
 import { parseYoutubeUrl, searchYoutubeVideos } from "@/lib/youtube";
 
 const MAX_MEMORY_CHARS = 200;
@@ -162,33 +183,62 @@ export const AI_DB_TOOLS: ChatCompletionTool[] = [
 
 export function getToolStatusLabel(
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  locale: Locale = "en"
 ): string {
   const action = typeof args.action === "string" ? args.action : "";
+  if (locale === "vi") {
+    switch (name) {
+      case "tasks":
+        if (action === "create") return "Đang tạo nhiệm vụ";
+        if (action === "update") return "Đang cập nhật nhiệm vụ";
+        if (action === "delete") return "Đang xóa nhiệm vụ";
+        if (action === "carry") return "Đang dời nhiệm vụ";
+        return "Đang đọc nhiệm vụ";
+      case "notes":
+        return action === "save" ? "Đang lưu ghi chú" : "Đang đọc ghi chú";
+      case "memory":
+        if (action === "save") return "Đang lưu ghi nhớ";
+        if (action === "update") return "Đang cập nhật ghi nhớ";
+        if (action === "delete") return "Đang xóa ghi nhớ";
+        return "Đang đọc ghi nhớ";
+      case "analytics":
+        return "Đang xem thống kê";
+      case "youtube":
+        if (action === "search") return "Đang tìm nhạc YouTube";
+        if (action === "play") return "Đang phát nhạc YouTube";
+        if (action === "add") return "Đang thêm nhạc YouTube";
+        if (action === "delete") return "Đang xóa nhạc YouTube";
+        return "Đang đọc danh sách nhạc";
+      default:
+        return `Đang chạy ${name}`;
+    }
+  }
+
   switch (name) {
     case "tasks":
-      if (action === "create") return "Đang tạo nhiệm vụ";
-      if (action === "update") return "Đang cập nhật nhiệm vụ";
-      if (action === "delete") return "Đang xóa nhiệm vụ";
-      if (action === "carry") return "Đang dời nhiệm vụ";
-      return "Đang đọc nhiệm vụ";
+      if (action === "create") return "Creating tasks";
+      if (action === "update") return "Updating task";
+      if (action === "delete") return "Deleting tasks";
+      if (action === "carry") return "Moving tasks";
+      return "Reading tasks";
     case "notes":
-      return action === "save" ? "Đang lưu ghi chú" : "Đang đọc ghi chú";
+      return action === "save" ? "Saving notes" : "Reading notes";
     case "memory":
-      if (action === "save") return "Đang lưu ghi nhớ";
-      if (action === "update") return "Đang cập nhật ghi nhớ";
-      if (action === "delete") return "Đang xóa ghi nhớ";
-      return "Đang đọc ghi nhớ";
+      if (action === "save") return "Saving memory";
+      if (action === "update") return "Updating memory";
+      if (action === "delete") return "Deleting memory";
+      return "Reading memories";
     case "analytics":
-      return "Đang xem thống kê";
+      return "Checking analytics";
     case "youtube":
-      if (action === "search") return "Đang tìm nhạc YouTube";
-      if (action === "play") return "Đang phát nhạc YouTube";
-      if (action === "add") return "Đang thêm nhạc YouTube";
-      if (action === "delete") return "Đang xóa nhạc YouTube";
-      return "Đang đọc danh sách nhạc";
+      if (action === "search") return "Searching YouTube";
+      if (action === "play") return "Playing YouTube track";
+      if (action === "add") return "Adding YouTube track";
+      if (action === "delete") return "Removing YouTube track";
+      return "Reading playlist";
     default:
-      return `Đang chạy ${name}`;
+      return `Running ${name}`;
   }
 }
 
@@ -225,31 +275,43 @@ async function upsertYoutubeTrack(
   const yt = parseYoutubeUrl(url);
   if (!yt) return null;
 
-  const existing = await queryOne<YoutubeTrack>(
-    "SELECT * FROM youtube_tracks WHERE video_id = ?",
-    [yt.videoId]
-  );
+  const db = await getDb();
+  const existing = db
+    .select()
+    .from(youtubeTracks)
+    .where(eq(youtubeTracks.video_id, yt.videoId))
+    .get();
   if (existing) {
     return { track: existing, created: false };
   }
 
-  const maxRow = await queryOne<{ max_order: number | null }>(
-    "SELECT MAX(sort_order) AS max_order FROM youtube_tracks"
-  );
+  const maxRow = db
+    .select({ maxOrder: max(youtubeTracks.sort_order) })
+    .from(youtubeTracks)
+    .get();
   const id = crypto.randomUUID();
   const title = (titleHint?.trim() || `YouTube • ${yt.videoId}`).slice(0, 120);
   const now = new Date().toISOString();
 
-  await runMutation(
-    `INSERT INTO youtube_tracks (id, title, youtube_url, video_id, sort_order, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [id, title, yt.normalizedUrl, yt.videoId, (maxRow?.max_order ?? 0) + 1, now]
-  );
+  const track = await withWrite((writeDb) => {
+    writeDb
+      .insert(youtubeTracks)
+      .values({
+        id,
+        title,
+        youtube_url: yt.normalizedUrl,
+        video_id: yt.videoId,
+        sort_order: (maxRow?.maxOrder ?? 0) + 1,
+        created_at: now,
+      })
+      .run();
+    return writeDb
+      .select()
+      .from(youtubeTracks)
+      .where(eq(youtubeTracks.id, id))
+      .get();
+  });
 
-  const track = await queryOne<YoutubeTrack>(
-    "SELECT * FROM youtube_tracks WHERE id = ?",
-    [id]
-  );
   return track ? { track, created: true } : null;
 }
 
@@ -264,9 +326,11 @@ export async function executeAiTool(
   mutated: string[];
   clientAction?: AiClientAction;
 }> {
-  const today = getTodayDateStr();
+  const appConfig = await getAppConfig();
+  const today = getTodayDateStr(new Date(), appConfig.dayResetHour);
   const now = new Date().toISOString();
   const action = typeof rawArgs.action === "string" ? rawArgs.action : "";
+  const db = await getDb();
 
   switch (name) {
     case "tasks": {
@@ -279,34 +343,25 @@ export async function executeAiTool(
             ? rawArgs.status
             : undefined;
 
-        let tasks: Task[];
+        const conditions = [eq(tasks.is_deleted, 0)];
         if (from && to) {
-          tasks = statusFilter
-            ? await queryAll<Task>(
-                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date >= ? AND task_date <= ? AND status = ?
-                 ORDER BY task_date ASC, sort_order ASC, created_at ASC`,
-                [from, to, statusFilter]
-              )
-            : await queryAll<Task>(
-                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date >= ? AND task_date <= ?
-                 ORDER BY task_date ASC, sort_order ASC, created_at ASC`,
-                [from, to]
-              );
+          conditions.push(gte(tasks.task_date, from), lte(tasks.task_date, to));
         } else {
-          tasks = statusFilter
-            ? await queryAll<Task>(
-                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date = ? AND status = ?
-                 ORDER BY sort_order ASC, created_at ASC`,
-                [date, statusFilter]
-              )
-            : await queryAll<Task>(
-                `SELECT * FROM tasks WHERE is_deleted = 0 AND task_date = ?
-                 ORDER BY sort_order ASC, created_at ASC`,
-                [date]
-              );
+          conditions.push(eq(tasks.task_date, date));
         }
+        if (statusFilter) {
+          conditions.push(eq(tasks.status, statusFilter));
+        }
+
+        const taskList = db
+          .select()
+          .from(tasks)
+          .where(and(...conditions))
+          .orderBy(asc(tasks.task_date), asc(tasks.sort_order), asc(tasks.created_at))
+          .all();
+
         return {
-          result: { count: tasks.length, tasks: tasks.map(compactTask) },
+          result: { count: taskList.length, tasks: taskList.map(compactTask) },
           mutated: [],
         };
       }
@@ -316,38 +371,56 @@ export async function executeAiTool(
           0,
           MAX_TASKS_CREATE_BATCH
         );
-        const created: Task[] = [];
-        for (const item of inputTasks) {
-          const obj = item as Record<string, unknown>;
-          const title = String(obj.title ?? "").trim();
-          const taskDate =
-            typeof obj.task_date === "string" &&
-            /^\d{4}-\d{2}-\d{2}$/.test(obj.task_date)
-              ? obj.task_date
-              : today;
-          const scheduledTime =
-            typeof obj.scheduled_time === "string" &&
-            /^\d{2}:\d{2}$/.test(obj.scheduled_time)
-              ? obj.scheduled_time
-              : null;
-          if (!title) continue;
+        const created = await withWrite((writeDb) => {
+          const rows: Task[] = [];
+          for (const item of inputTasks) {
+            const obj = item as Record<string, unknown>;
+            const title = String(obj.title ?? "").trim();
+            const taskDate =
+              typeof obj.task_date === "string" &&
+              /^\d{4}-\d{2}-\d{2}$/.test(obj.task_date)
+                ? obj.task_date
+                : today;
+            const scheduledTime =
+              typeof obj.scheduled_time === "string" &&
+              /^\d{2}:\d{2}$/.test(obj.scheduled_time)
+                ? obj.scheduled_time
+                : null;
+            if (!title) continue;
 
-          const id = crypto.randomUUID();
-          const maxRow = await queryOne<{ max_order: number | null }>(
-            "SELECT MAX(sort_order) AS max_order FROM tasks WHERE task_date = ?",
-            [taskDate]
-          );
-          const sortOrder = (maxRow?.max_order ?? 0) + 1;
-          await runMutation(
-            `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
-             VALUES (?, ?, ?, ?, 'todo', 0, NULL, ?, 0, ?, NULL)`,
-            [id, title, taskDate, scheduledTime, sortOrder, now]
-          );
-          const row = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
-            id,
-          ]);
-          if (row) created.push(row);
-        }
+            const id = crypto.randomUUID();
+            const maxRow = writeDb
+              .select({ maxOrder: max(tasks.sort_order) })
+              .from(tasks)
+              .where(eq(tasks.task_date, taskDate))
+              .get();
+            const sortOrder = (maxRow?.maxOrder ?? 0) + 1;
+            writeDb
+              .insert(tasks)
+              .values({
+                id,
+                title,
+                task_date: taskDate,
+                scheduled_time: scheduledTime,
+                status: "todo",
+                reward_claimed: 0,
+                carried_from_id: null,
+                sort_order: sortOrder,
+                is_deleted: 0,
+                created_at: now,
+                completed_at: null,
+              })
+              .run();
+            const row = writeDb
+              .select()
+              .from(tasks)
+              .where(eq(tasks.id, id))
+              .get();
+            if (row) rows.push(row);
+          }
+          return rows;
+        });
+
         return {
           result: {
             created: created.length,
@@ -359,10 +432,11 @@ export async function executeAiTool(
 
       if (action === "update") {
         const id = String(rawArgs.id ?? "");
-        const existing = await queryOne<Task>(
-          "SELECT * FROM tasks WHERE id = ? AND is_deleted = 0",
-          [id]
-        );
+        const existing = db
+          .select()
+          .from(tasks)
+          .where(and(eq(tasks.id, id), eq(tasks.is_deleted, 0)))
+          .get();
         if (!existing) {
           return { result: { error: "Task not found." }, mutated: [] };
         }
@@ -391,15 +465,21 @@ export async function executeAiTool(
           completedAt = null;
         }
 
-        await runMutation(
-          `UPDATE tasks
-           SET title = ?, task_date = ?, scheduled_time = ?, status = ?, completed_at = ?
-           WHERE id = ?`,
-          [nextTitle, nextDate, nextTime, nextStatus, completedAt, id]
-        );
-        const updated = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
-          id,
-        ]);
+        const updated = await withWrite((writeDb) => {
+          writeDb
+            .update(tasks)
+            .set({
+              title: nextTitle,
+              task_date: nextDate,
+              scheduled_time: nextTime,
+              status: nextStatus,
+              completed_at: completedAt,
+            })
+            .where(eq(tasks.id, id))
+            .run();
+          return writeDb.select().from(tasks).where(eq(tasks.id, id)).get();
+        });
+
         return {
           result: { task: updated ? compactTask(updated) : null },
           mutated: ["tasks"],
@@ -421,9 +501,13 @@ export async function executeAiTool(
         if (ids.length === 0) {
           return { result: { error: "Missing task id(s)." }, mutated: [] };
         }
-        for (const id of ids) {
-          await runMutation("UPDATE tasks SET is_deleted = 1 WHERE id = ?", [id]);
-        }
+        await withWrite((writeDb) => {
+          writeDb
+            .update(tasks)
+            .set({ is_deleted: 1 })
+            .where(inArray(tasks.id, ids))
+            .run();
+        });
         return { result: { ok: true, deleted: ids.length }, mutated: ["tasks"] };
       }
 
@@ -434,33 +518,60 @@ export async function executeAiTool(
           /^\d{4}-\d{2}-\d{2}$/.test(rawArgs.to_date)
             ? rawArgs.to_date
             : today;
-        const unfinished = await queryAll<Task>(
-          `SELECT * FROM tasks
-           WHERE task_date = ? AND status = 'todo' AND is_deleted = 0
-             AND id NOT IN (SELECT carried_from_id FROM tasks WHERE carried_from_id IS NOT NULL AND is_deleted = 0)`,
-          [fromDate]
-        );
-        const carried: Task[] = [];
-        for (const item of unfinished) {
-          const newId = crypto.randomUUID();
-          await runMutation(
-            `INSERT INTO tasks (id, title, task_date, scheduled_time, status, reward_claimed, carried_from_id, sort_order, is_deleted, created_at, completed_at)
-             VALUES (?, ?, ?, ?, 'todo', 0, ?, ?, 0, ?, NULL)`,
-            [
-              newId,
-              item.title,
-              toDate,
-              item.scheduled_time,
-              item.id,
-              item.sort_order,
-              now,
-            ]
-          );
-          const row = await queryOne<Task>("SELECT * FROM tasks WHERE id = ?", [
-            newId,
-          ]);
-          if (row) carried.push(row);
+
+        const carriedRows = db
+          .select({ carriedFromId: tasks.carried_from_id })
+          .from(tasks)
+          .where(and(isNotNull(tasks.carried_from_id), eq(tasks.is_deleted, 0)))
+          .all()
+          .map((r) => r.carriedFromId)
+          .filter((v): v is string => Boolean(v));
+
+        const carryConditions = [
+          eq(tasks.task_date, fromDate),
+          eq(tasks.status, "todo"),
+          eq(tasks.is_deleted, 0),
+        ];
+        if (carriedRows.length > 0) {
+          carryConditions.push(notInArray(tasks.id, carriedRows));
         }
+
+        const unfinished = db
+          .select()
+          .from(tasks)
+          .where(and(...carryConditions))
+          .all();
+
+        const carried = await withWrite((writeDb) => {
+          const rows: Task[] = [];
+          for (const item of unfinished) {
+            const newId = crypto.randomUUID();
+            writeDb
+              .insert(tasks)
+              .values({
+                id: newId,
+                title: item.title,
+                task_date: toDate,
+                scheduled_time: item.scheduled_time,
+                status: "todo",
+                reward_claimed: 0,
+                carried_from_id: item.id,
+                sort_order: item.sort_order,
+                is_deleted: 0,
+                created_at: now,
+                completed_at: null,
+              })
+              .run();
+            const row = writeDb
+              .select()
+              .from(tasks)
+              .where(eq(tasks.id, newId))
+              .get();
+            if (row) rows.push(row);
+          }
+          return rows;
+        });
+
         return {
           result: {
             carried: carried.length,
@@ -490,10 +601,12 @@ export async function executeAiTool(
               mutated: [],
             };
           }
-          const rows = await queryAll<DailyNote>(
-            "SELECT * FROM daily_notes WHERE note_date >= ? AND note_date <= ? ORDER BY note_date ASC",
-            [from, to]
-          );
+          const rows = db
+            .select()
+            .from(dailyNotes)
+            .where(and(gte(dailyNotes.note_date, from), lte(dailyNotes.note_date, to)))
+            .orderBy(asc(dailyNotes.note_date))
+            .all();
           return {
             result: {
               notes: rows.map((n) => ({ date: n.note_date, content: n.content })),
@@ -502,10 +615,11 @@ export async function executeAiTool(
           };
         }
         const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
-        const note = await queryOne<DailyNote>(
-          "SELECT * FROM daily_notes WHERE note_date = ?",
-          [date]
-        );
+        const note = db
+          .select()
+          .from(dailyNotes)
+          .where(eq(dailyNotes.note_date, date))
+          .get();
         return {
           result: { date, content: note?.content ?? "" },
           mutated: [],
@@ -516,26 +630,31 @@ export async function executeAiTool(
         const date = typeof rawArgs.date === "string" ? rawArgs.date : today;
         const content = String(rawArgs.content ?? "").slice(0, MAX_NOTE_SAVE_CHARS);
         const mode = rawArgs.mode === "replace" ? "replace" : "append";
-        const existing = await queryOne<DailyNote>(
-          "SELECT * FROM daily_notes WHERE note_date = ?",
-          [date]
-        );
+        const existing = db
+          .select()
+          .from(dailyNotes)
+          .where(eq(dailyNotes.note_date, date))
+          .get();
         const nextContent =
           mode === "append" && existing?.content
             ? `${existing.content}\n${content}`
             : content;
 
-        if (existing) {
-          await runMutation(
-            "UPDATE daily_notes SET content = ?, updated_at = ? WHERE note_date = ?",
-            [nextContent, now, date]
-          );
-        } else {
-          await runMutation(
-            "INSERT INTO daily_notes (id, note_date, content, updated_at) VALUES (?, ?, ?, ?)",
-            [crypto.randomUUID(), date, nextContent, now]
-          );
-        }
+        await withWrite((writeDb) => {
+          writeDb
+            .insert(dailyNotes)
+            .values({
+              id: crypto.randomUUID(),
+              note_date: date,
+              content: nextContent,
+              updated_at: now,
+            })
+            .onConflictDoUpdate({
+              target: dailyNotes.note_date,
+              set: { content: nextContent, updated_at: now },
+            })
+            .run();
+        });
         return {
           result: { ok: true, date, content: nextContent },
           mutated: ["notes"],
@@ -552,13 +671,19 @@ export async function executeAiTool(
             ? rawArgs.category.trim()
             : undefined;
         const rows = category
-          ? await queryAll<MemoryItem>(
-              "SELECT * FROM memories WHERE category = ? ORDER BY updated_at DESC LIMIT 40",
-              [category]
-            )
-          : await queryAll<MemoryItem>(
-              "SELECT * FROM memories ORDER BY updated_at DESC LIMIT 40"
-            );
+          ? db
+              .select()
+              .from(memories)
+              .where(eq(memories.category, category))
+              .orderBy(desc(memories.updated_at))
+              .limit(40)
+              .all()
+          : db
+              .select()
+              .from(memories)
+              .orderBy(desc(memories.updated_at))
+              .limit(40)
+              .all();
         return {
           result: { count: rows.length, memories: rows.map(compactMemory) },
           mutated: [],
@@ -574,26 +699,37 @@ export async function executeAiTool(
           return { result: { error: "Empty memory content." }, mutated: [] };
         }
         const { limits } = await getAppConfig();
-        const countRow = await queryOne<{ cnt: number }>(
-          "SELECT COUNT(*) AS cnt FROM memories"
-        );
+        const countRow = db.select({ cnt: count() }).from(memories).get();
         const currentCount = countRow?.cnt ?? 0;
-        if (currentCount >= limits.maxMemories) {
-          const excess = currentCount - limits.maxMemories + 1;
-          const oldest = await queryAll<{ id: string }>(
-            "SELECT id FROM memories ORDER BY updated_at ASC, created_at ASC LIMIT ?",
-            [excess]
-          );
-          for (const row of oldest) {
-            await runMutation("DELETE FROM memories WHERE id = ?", [row.id]);
-          }
-        }
+
         const id = crypto.randomUUID();
-        await runMutation(
-          `INSERT INTO memories (id, content, category, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?)`,
-          [id, content, category, now, now]
-        );
+        await withWrite((writeDb) => {
+          if (currentCount >= limits.maxMemories) {
+            const excess = currentCount - limits.maxMemories + 1;
+            const oldest = writeDb
+              .select({ id: memories.id })
+              .from(memories)
+              .orderBy(asc(memories.updated_at), asc(memories.created_at))
+              .limit(excess)
+              .all();
+            if (oldest.length > 0) {
+              writeDb
+                .delete(memories)
+                .where(inArray(memories.id, oldest.map((r) => r.id)))
+                .run();
+            }
+          }
+          writeDb
+            .insert(memories)
+            .values({
+              id,
+              content,
+              category,
+              created_at: now,
+              updated_at: now,
+            })
+            .run();
+        });
         return {
           result: { ok: true, id, category, content },
           mutated: ["memories"],
@@ -605,10 +741,11 @@ export async function executeAiTool(
         const content = String(rawArgs.content ?? "")
           .trim()
           .slice(0, MAX_MEMORY_CHARS);
-        const existing = await queryOne<MemoryItem>(
-          "SELECT * FROM memories WHERE id = ?",
-          [id]
-        );
+        const existing = db
+          .select()
+          .from(memories)
+          .where(eq(memories.id, id))
+          .get();
         if (!existing) {
           return { result: { error: "Memory not found." }, mutated: [] };
         }
@@ -616,19 +753,25 @@ export async function executeAiTool(
           typeof rawArgs.category === "string" && rawArgs.category.trim()
             ? rawArgs.category.trim()
             : existing.category;
-        await runMutation(
-          "UPDATE memories SET content = ?, category = ?, updated_at = ? WHERE id = ?",
-          [content || existing.content, nextCategory, now, id]
-        );
+        const nextContent = content || existing.content;
+        await withWrite((writeDb) => {
+          writeDb
+            .update(memories)
+            .set({ content: nextContent, category: nextCategory, updated_at: now })
+            .where(eq(memories.id, id))
+            .run();
+        });
         return {
-          result: { ok: true, id, category: nextCategory, content: content || existing.content },
+          result: { ok: true, id, category: nextCategory, content: nextContent },
           mutated: ["memories"],
         };
       }
 
       if (action === "delete") {
         const id = String(rawArgs.id ?? "").trim();
-        await runMutation("DELETE FROM memories WHERE id = ?", [id]);
+        await withWrite((writeDb) => {
+          writeDb.delete(memories).where(eq(memories.id, id)).run();
+        });
         return { result: { ok: true, id }, mutated: ["memories"] };
       }
 
@@ -662,9 +805,11 @@ export async function executeAiTool(
 
     case "youtube": {
       if (action === "list") {
-        const tracks = await queryAll<YoutubeTrack>(
-          "SELECT * FROM youtube_tracks ORDER BY sort_order ASC, created_at ASC"
-        );
+        const tracks = db
+          .select()
+          .from(youtubeTracks)
+          .orderBy(asc(youtubeTracks.sort_order), asc(youtubeTracks.created_at))
+          .all();
         return {
           result: { count: tracks.length, tracks: tracks.map(compactTrack) },
           mutated: [],
@@ -741,7 +886,9 @@ export async function executeAiTool(
         if (!id) {
           return { result: { error: "Missing track id." }, mutated: [] };
         }
-        await runMutation("DELETE FROM youtube_tracks WHERE id = ?", [id]);
+        await withWrite((writeDb) => {
+          writeDb.delete(youtubeTracks).where(eq(youtubeTracks.id, id)).run();
+        });
         return { result: { ok: true, id }, mutated: ["youtube"] };
       }
 
@@ -757,10 +904,11 @@ export async function executeAiTool(
         const saveToPlaylist = rawArgs.save_to_playlist === true;
 
         if (trackId) {
-          const track = await queryOne<YoutubeTrack>(
-            "SELECT * FROM youtube_tracks WHERE id = ?",
-            [trackId]
-          );
+          const track = db
+            .select()
+            .from(youtubeTracks)
+            .where(eq(youtubeTracks.id, trackId))
+            .get();
           if (!track) {
             return { result: { error: "Track not found." }, mutated: [] };
           }
@@ -818,9 +966,11 @@ export async function executeAiTool(
         }
 
         if (query) {
-          const tracks = await queryAll<YoutubeTrack>(
-            "SELECT * FROM youtube_tracks ORDER BY sort_order ASC, created_at ASC"
-          );
+          const tracks = db
+            .select()
+            .from(youtubeTracks)
+            .orderBy(asc(youtubeTracks.sort_order), asc(youtubeTracks.created_at))
+            .all();
           const qLower = query.toLowerCase();
           const savedMatch = tracks.find((t) =>
             t.title.toLowerCase().includes(qLower)

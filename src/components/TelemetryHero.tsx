@@ -13,13 +13,14 @@ import {
 } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import {
-  formatVietnameseDate,
+  formatDisplayDate,
   getDayProgress,
   getGreetingByHour,
   getIsoWeekNumber,
   getVnTimeParts,
   getYearProgress,
 } from "@/lib/date";
+import { useI18n } from "@/lib/i18n";
 
 interface WeatherData {
   city: string;
@@ -54,6 +55,7 @@ function WeatherIcon({
  */
 export function TelemetryHero() {
   const { authMode, ownerName, weatherConfig, setSettingsOpen } = useFocus();
+  const { locale, t } = useI18n();
 
   const [now, setNow] = useState<Date | null>(null);
   const [weather, setWeather] = useState<WeatherData | null>(null);
@@ -71,7 +73,7 @@ export function TelemetryHero() {
       .then((d) => {
         if (active && d) setWeather(d);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -82,22 +84,23 @@ export function TelemetryHero() {
   const mm = parts ? String(parts.minute).padStart(2, "0") : "--";
   const ss = parts ? String(parts.second).padStart(2, "0") : "--";
   const greeting = parts
-    ? getGreetingByHour(parts.hour)
-    : { text: "Xin chào", icon: "sun" as const };
+    ? getGreetingByHour(parts.hour, locale)
+    : { text: t.hero.defaultGreeting, icon: "sun" as const };
   const weekNum = now ? getIsoWeekNumber(now) : "--";
-  const dateText = now ? formatVietnameseDate(now) : "Đang tải ngày...";
+  const dateText = now ? formatDisplayDate(now, locale) : t.hero.loadingDate;
   const yearPct = now ? getYearProgress(now) : 0;
   const dayPct = now ? getDayProgress(now) : 0;
   const displayYear = parts ? parts.year : 2026;
+  const displayOwnerName = authMode === "owner" ? ownerName : t.common.guest;
 
   const GreetingIcon =
     greeting.icon === "sunrise"
       ? Sunrise
       : greeting.icon === "sun"
-      ? Sun
-      : greeting.icon === "sunset"
-      ? Sunset
-      : Moon;
+        ? Sun
+        : greeting.icon === "sunset"
+          ? Sunset
+          : Moon;
 
   return (
     <section className="relative md:col-span-2 bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2.5">
@@ -106,10 +109,10 @@ export function TelemetryHero() {
         onClick={() => setSettingsOpen(true)}
         title={
           authMode === "owner"
-            ? "Cài đặt — Chế độ Chủ sở hữu (Ctrl + ,)"
-            : "Cài đặt — Chế độ Thử (Ctrl + ,)"
+            ? t.hero.settingsOwnerTitle
+            : t.hero.settingsGuestTitle
         }
-        aria-label="Mở cài đặt"
+        aria-label={t.hero.openSettingsAria}
         className="group absolute top-2.5 right-2.5 w-7 h-7 rounded-md flex items-center justify-center text-dark-outline hover:text-dark-primary hover:bg-dark-surface-container/80 transition-colors"
       >
         <Settings className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
@@ -123,10 +126,10 @@ export function TelemetryHero() {
           <div className="flex items-center gap-1.5 flex-wrap">
             <GreetingIcon className="w-3.5 h-3.5 text-dark-primary shrink-0" />
             <span className="text-xs text-dark-on-surface-variant">
-              {greeting.text}, {ownerName}
+              {greeting.text}, {displayOwnerName}
             </span>
             <span className="font-mono text-[11px] text-dark-outline">
-              • Tuần {weekNum}
+              • {t.hero.weekLabel} {weekNum}
             </span>
           </div>
           <h1 className="font-headline text-xl font-semibold text-dark-on-surface tracking-tight leading-snug">
@@ -152,7 +155,7 @@ export function TelemetryHero() {
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] uppercase text-dark-outline">
-              NĂM {displayYear}
+              {t.hero.yearLabel} {displayYear}
             </span>
             <span className="font-mono text-[11px] text-success tabular-nums">
               {yearPct}%
@@ -171,10 +174,10 @@ export function TelemetryHero() {
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] uppercase text-dark-outline">
-              NGÀY
+              {t.hero.dayLabel}
             </span>
             <span className="font-mono text-[11px] text-dark-tertiary tabular-nums">
-              {dayPct}% NGÀY
+              {dayPct}% {t.hero.daySuffix}
             </span>
           </div>
           <div className="relative w-full h-1.5 rounded-full bg-dark-surface-container-highest p-px">
@@ -202,8 +205,8 @@ export function TelemetryHero() {
             </span>
             <span className="text-[10px] text-dark-outline">
               {weather
-                ? `Ẩm ${weather.current.humidity}% • Gió ${weather.current.windSpeed} km/h`
-                : "Đang tải thời tiết..."}
+                ? `${t.hero.humidityLabel} ${weather.current.humidity}% • ${t.hero.windLabel} ${weather.current.windSpeed} km/h`
+                : t.hero.loadingWeather}
             </span>
           </div>
         </div>

@@ -51,6 +51,8 @@ interface FocusContextValue {
   aiConfigured: boolean;
   weatherConfig: WeatherConfigState;
   pomodoroConfig: PomodoroConfigState;
+  dayResetHour: number;
+  updateDayResetHour: (hour: number) => Promise<void>;
   todayDate: string;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
@@ -133,7 +135,8 @@ function groupTasksByDate(list: Task[]): Record<string, Task[]> {
  * Central React context provider managing owner/guest state, tasks, Pomodoro, YouTube, and modals.
  */
 export function FocusProvider({ children }: { children: React.ReactNode }) {
-  const todayDate = getTodayDateStr();
+  const [dayResetHour, setDayResetHour] = useState(0);
+  const todayDate = getTodayDateStr(new Date(), dayResetHour);
   const [todayY, todayM] = todayDate.split("-").map(Number);
 
   const [ready, setReady] = useState(false);
@@ -216,6 +219,41 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     [todayDate]
   );
 
+  const applyDayResetHour = useCallback(
+    (nextHourRaw: number) => {
+      const clamped = Math.max(0, Math.min(6, Math.floor(nextHourRaw)));
+      setDayResetHour((prevHour) => {
+        const prevToday = getTodayDateStr(new Date(), prevHour);
+        const nextToday = getTodayDateStr(new Date(), clamped);
+        if (prevToday !== nextToday) {
+          setSelectedDate((sel) => (sel === prevToday ? nextToday : sel));
+        }
+        return clamped;
+      });
+    },
+    []
+  );
+
+  const updateDayResetHour = useCallback(
+    async (hour: number) => {
+      const clamped = Math.max(0, Math.min(6, Math.floor(hour)));
+      applyDayResetHour(clamped);
+      if (authMode === "owner") {
+        await fetch("/api/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dayResetHour: clamped }),
+        });
+      } else {
+        const store = loadGuestStore();
+        store.dayResetHour = clamped;
+        saveGuestStore(store);
+        setGuestData({ ...store });
+      }
+    },
+    [applyDayResetHour, authMode]
+  );
+
   const refreshAll = useCallback(async () => {
     try {
       const settingsRes = await fetch("/api/settings");
@@ -228,6 +266,7 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
 
       if (s.mode === "owner") {
         setPomodoroConfig(s.pomodoro);
+        applyDayResetHour(typeof s.dayResetHour === "number" ? s.dayResetHour : 0);
         const [, pomoRes, ytRes] = await Promise.all([
           refreshOwnerTasks(selectedDate, calendarMonth),
           fetch("/api/pomodoro"),
@@ -245,11 +284,12 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
         const g = loadGuestStore();
         setGuestData(g);
         setPomodoroConfig(g.pomodoro);
+        applyDayResetHour(typeof g.dayResetHour === "number" ? g.dayResetHour : 0);
       }
     } finally {
       setReady(true);
     }
-  }, [calendarMonth, refreshOwnerTasks, selectedDate]);
+  }, [applyDayResetHour, calendarMonth, refreshOwnerTasks, selectedDate]);
 
   useEffect(() => {
     refreshAll();
@@ -696,6 +736,8 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     aiConfigured,
     weatherConfig,
     pomodoroConfig,
+    dayResetHour,
+    updateDayResetHour,
     todayDate,
     selectedDate,
     setSelectedDate,

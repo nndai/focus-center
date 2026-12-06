@@ -8,11 +8,13 @@ import {
   type AnalyticsReport,
 } from "@/lib/analytics-shared";
 import { getMonthRange, getWeekRange } from "@/lib/date";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Weekly/monthly productivity analytics modal with AI review prompt trigger.
  */
 export function ReviewModal() {
+  const { t } = useI18n();
   const {
     reviewOpen,
     setReviewOpen,
@@ -72,10 +74,18 @@ export function ReviewModal() {
   if (!reviewOpen) return null;
 
   function handleAskAi() {
-    const label = period === "week" ? "tuần này" : "tháng này";
     const summary = report
-      ? `Phân tích hiệu quả làm việc ${label} (${report.from} đến ${report.to}): tôi đã hoàn thành ${report.completedTasks}/${report.totalTasks} nhiệm vụ (${report.completionRate}%) và ${report.focusSessionsCount} phiên Pomodoro (${report.focusMinutesTotal} phút). Hãy nhận xét điểm mạnh, các việc còn tồn đọng và gợi ý cách sắp xếp lịch hiệu quả hơn.`
-      : `Hãy phân tích hiệu quả làm việc ${label} của tôi và đưa ra gợi ý cải thiện.`;
+      ? t.review.aiPromptWithReport(
+          period,
+          report.from,
+          report.to,
+          report.completedTasks,
+          report.totalTasks,
+          report.completionRate,
+          report.focusSessionsCount,
+          report.focusMinutesTotal
+        )
+      : t.review.aiPromptFallback(period);
     setReviewOpen(false);
     triggerAiPrompt(summary);
   }
@@ -92,7 +102,7 @@ export function ReviewModal() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-headline text-lg font-semibold text-dark-on-surface">
-              Tổng hợp &amp; Hiệu quả
+              {t.review.title}
             </h2>
             {report && (
               <p className="font-mono text-[11px] text-dark-outline">
@@ -111,7 +121,7 @@ export function ReviewModal() {
                     : "text-dark-on-surface-variant hover:text-dark-on-surface"
                 }`}
               >
-                Tuần này
+                {t.review.thisWeek}
               </button>
               <button
                 type="button"
@@ -122,13 +132,13 @@ export function ReviewModal() {
                     : "text-dark-on-surface-variant hover:text-dark-on-surface"
                 }`}
               >
-                Tháng này
+                {t.review.thisMonth}
               </button>
             </div>
             <button
               type="button"
               onClick={() => setReviewOpen(false)}
-              aria-label="Đóng báo cáo"
+              aria-label={t.review.closeAria}
               className="w-8 h-8 rounded btn-icon flex items-center justify-center"
             >
               <X className="w-4 h-4" />
@@ -138,14 +148,14 @@ export function ReviewModal() {
 
         {loading || !report ? (
           <p className="text-xs text-dark-outline py-8 text-center">
-            Đang tổng hợp dữ liệu...
+            {t.review.loading}
           </p>
         ) : (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3">
                 <span className="font-mono text-[10px] uppercase text-dark-outline">
-                  TỔNG VIỆC
+                  {t.review.totalTasks}
                 </span>
                 <p className="font-display text-2xl font-bold text-dark-on-surface tabular-nums mt-0.5">
                   {report.totalTasks}
@@ -153,7 +163,7 @@ export function ReviewModal() {
               </div>
               <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3">
                 <span className="font-mono text-[10px] uppercase text-dark-outline">
-                  HOÀN THÀNH
+                  {t.review.completed}
                 </span>
                 <p className="font-display text-2xl font-bold text-success tabular-nums mt-0.5">
                   {report.completedTasks}
@@ -161,7 +171,7 @@ export function ReviewModal() {
               </div>
               <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3">
                 <span className="font-mono text-[10px] uppercase text-dark-outline">
-                  HIỆU QUẢ
+                  {t.review.efficiency}
                 </span>
                 <p className="font-display text-2xl font-bold text-dark-primary tabular-nums mt-0.5">
                   {report.completionRate}%
@@ -169,7 +179,7 @@ export function ReviewModal() {
               </div>
               <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3">
                 <span className="font-mono text-[10px] uppercase text-dark-outline">
-                  POMODORO
+                  {t.review.pomodoro}
                 </span>
                 <p className="font-display text-2xl font-bold text-dark-tertiary tabular-nums mt-0.5">
                   {report.focusSessionsCount}
@@ -181,11 +191,11 @@ export function ReviewModal() {
             <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[11px] uppercase text-dark-outline">
-                  TIẾN ĐỘ THEO NGÀY
+                  {t.review.dailyProgress}
                 </span>
                 {report.bestDay && (
                   <span className="font-mono text-[11px] text-success">
-                    Tốt nhất: {report.bestDay.date.slice(5)} ({report.bestDay.done}/{report.bestDay.total})
+                    {t.review.bestDay(report.bestDay.date.slice(5), report.bestDay.done, report.bestDay.total)}
                   </span>
                 )}
               </div>
@@ -216,7 +226,7 @@ export function ReviewModal() {
             {report.unfinishedItems.length > 0 && (
               <div className="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-col gap-1.5">
                 <span className="font-mono text-[11px] uppercase text-dark-outline">
-                  CHƯA HOÀN THÀNH ({report.unfinishedItems.length})
+                  {t.review.unfinished(report.unfinishedItems.length)}
                 </span>
                 <ul className="flex flex-col gap-1 max-h-28 overflow-y-auto custom-scroll">
                   {report.unfinishedItems.map((t) => (
@@ -240,7 +250,7 @@ export function ReviewModal() {
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded btn-primary text-sm transition-colors"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Nhờ AI phân tích &amp; gợi ý</span>
+              <span>{t.review.askAiBtn}</span>
             </button>
           </>
         )}

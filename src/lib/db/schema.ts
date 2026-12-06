@@ -1,70 +1,79 @@
-export const SCHEMA_SQL = `
-CREATE TABLE IF NOT EXISTS tasks (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  task_date TEXT NOT NULL,
-  scheduled_time TEXT,
-  status TEXT NOT NULL DEFAULT 'todo',
-  reward_claimed INTEGER NOT NULL DEFAULT 0,
-  carried_from_id TEXT,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  is_deleted INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  completed_at TEXT
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { TaskStatus } from "@/lib/types";
+
+export const tasks = sqliteTable(
+  "tasks",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    task_date: text("task_date").notNull(),
+    scheduled_time: text("scheduled_time"),
+    status: text("status").$type<TaskStatus>().notNull().default("todo"),
+    reward_claimed: integer("reward_claimed").notNull().default(0),
+    carried_from_id: text("carried_from_id"),
+    sort_order: integer("sort_order").notNull().default(0),
+    is_deleted: integer("is_deleted").notNull().default(0),
+    created_at: text("created_at").notNull(),
+    completed_at: text("completed_at"),
+  },
+  (table) => [
+    index("idx_tasks_date").on(table.task_date, table.is_deleted),
+    index("idx_tasks_status").on(table.status, table.is_deleted),
+  ]
 );
 
-CREATE INDEX IF NOT EXISTS idx_tasks_date ON tasks(task_date, is_deleted);
-CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status, is_deleted);
+export const dailyNotes = sqliteTable("daily_notes", {
+  id: text("id").primaryKey(),
+  note_date: text("note_date").notNull().unique(),
+  content: text("content").notNull().default(""),
+  updated_at: text("updated_at").notNull(),
+});
 
-CREATE TABLE IF NOT EXISTS daily_notes (
-  id TEXT PRIMARY KEY,
-  note_date TEXT NOT NULL UNIQUE,
-  content TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL
+export const youtubeTracks = sqliteTable("youtube_tracks", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  youtube_url: text("youtube_url").notNull(),
+  video_id: text("video_id").notNull(),
+  sort_order: integer("sort_order").notNull().default(0),
+  created_at: text("created_at").notNull(),
+});
+
+export const focusSessions = sqliteTable(
+  "focus_sessions",
+  {
+    id: text("id").primaryKey(),
+    session_date: text("session_date").notNull(),
+    mode: text("mode").$type<"focus" | "break">().notNull(),
+    duration_sec: integer("duration_sec").notNull(),
+    completed: integer("completed").notNull().default(1),
+    started_at: text("started_at").notNull(),
+    ended_at: text("ended_at").notNull(),
+  },
+  (table) => [index("idx_focus_date").on(table.session_date)]
 );
 
-CREATE TABLE IF NOT EXISTS youtube_tracks (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  youtube_url TEXT NOT NULL,
-  video_id TEXT NOT NULL,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+export const memories = sqliteTable("memories", {
+  id: text("id").primaryKey(),
+  content: text("content").notNull(),
+  category: text("category").notNull().default("general"),
+  created_at: text("created_at").notNull(),
+  updated_at: text("updated_at").notNull(),
+});
+
+export const chatMessages = sqliteTable(
+  "chat_messages",
+  {
+    id: text("id").primaryKey(),
+    role: text("role").$type<"user" | "assistant">().notNull(),
+    content: text("content").notNull(),
+    context_epoch: integer("context_epoch").notNull().default(1),
+    created_at: text("created_at").notNull(),
+  },
+  (table) => [index("idx_chat_epoch").on(table.context_epoch, table.created_at)]
 );
 
-CREATE TABLE IF NOT EXISTS focus_sessions (
-  id TEXT PRIMARY KEY,
-  session_date TEXT NOT NULL,
-  mode TEXT NOT NULL,
-  duration_sec INTEGER NOT NULL,
-  completed INTEGER NOT NULL DEFAULT 1,
-  started_at TEXT NOT NULL,
-  ended_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_focus_date ON focus_sessions(session_date);
-
-CREATE TABLE IF NOT EXISTS memories (
-  id TEXT PRIMARY KEY,
-  content TEXT NOT NULL,
-  category TEXT NOT NULL DEFAULT 'general',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS chat_messages (
-  id TEXT PRIMARY KEY,
-  role TEXT NOT NULL,
-  content TEXT NOT NULL,
-  context_epoch INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_chat_epoch ON chat_messages(context_epoch, created_at);
-
-CREATE TABLE IF NOT EXISTS app_settings (
-  key TEXT PRIMARY KEY,
-  value_json TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-`;
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  value_json: text("value_json").notNull(),
+  updated_at: text("updated_at").notNull(),
+});

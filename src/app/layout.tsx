@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Outfit, Geist, Geist_Mono } from "next/font/google";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -21,9 +22,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Focus Center — Không gian cá nhân",
+  title: "Focus Center — Personal Workspace",
   description:
-    "Không gian tập trung cá nhân tối giản: nhiệm vụ theo ngày, lịch tuần, ghi chú, YouTube, Pomodoro và trợ lý AI.",
+    "Minimalist personal focus workspace: daily tasks, weekly calendar, notes, YouTube, Pomodoro, and AI assistant.",
 };
 
 export default function RootLayout({
@@ -33,9 +34,13 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="vi"
+      lang="en"
+      suppressHydrationWarning
       className={`dark ${outfit.variable} ${geist.variable} ${geistMono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="bg-dark-surface-container-lowest text-dark-on-surface font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
         {children}
       </body>

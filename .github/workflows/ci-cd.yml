@@ -9,18 +9,33 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs (saves runners), but never cancel a main build:
+  # a cancel mid-publish could leave an incomplete release behind.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Least privilege by default. The build job executes third-party lifecycle
+# scripts (npm ci), so it must not be able to write to the repository. Only the
+# publish job gets contents: write.
+permissions:
+  contents: read
 
 jobs:
   ci-build:
     name: Verify, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.bundle.outputs.tag }}
+      built: ${{ steps.bundle.outputs.built }}
+      build: ${{ steps.bundle.outputs.build }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -31,6 +46,11 @@ jobs:
       - name: Verify (Typecheck)
         run: npm run typecheck
 
+      - name: Verify deploy scripts & PM2 config
+        run: |
+          bash -n scripts/*.sh
+          node --check ecosystem.config.cjs
+
       - name: Run tests
         run: npm test
 
@@ -39,21 +59,264 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
         run: npm run build
 
+      # The bundle root is a ready-to-run app directory (same layout as the
+      # Docker image): server.js, .next, drizzle, node_modules, plus the PM2
+      # configs and update scripts. auto-update.sh extracts it into
+      # releases/<tag>/ and flips the ./current symlink.
+      #
+      # Releases are published from main only: one source of truth, one
+      # release stream, and the phone always follows main.
+      #
+      # The bundling itself runs on pull requests as well: this step decides
+      # what actually runs on the phone, so it must never ship untested.
       - name: Assemble portable standalone bundle (for Termux/PM2)
-        if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
+        id: bundle
+        if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
         run: |
-          mkdir -p dist-bundle/standalone/.next/static
-          mkdir -p dist-bundle/standalone/node_modules/sql.js/dist
-          cp -r .next/standalone/* dist-bundle/standalone/
-          cp -r .next/static/* dist-bundle/standalone/.next/static/
-          cp node_modules/sql.js/dist/sql-wasm.wasm dist-bundle/standalone/node_modules/sql.js/dist/
+          set -euo pipefail
+          # One tag, used both inside the bundle and as the release tag.
+          # CalVer + UTC time + monotonic run number: readable, sortable, and
+          # unique across builds.
+          BUILT="$(date -u +%Y.%m.%d-%H%M)"
+          TAG="${BUILT}-${GITHUB_RUN_NUMBER}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "built=${BUILT}" >> "${GITHUB_OUTPUT}"
+          echo "build=${GITHUB_RUN_NUMBER}" >> "${GITHUB_OUTPUT}"
+          rm -rf dist-bundle
+          mkdir -p dist-bundle
+
+          # Next.js standalone server + traced node_modules.
+          cp -a .next/standalone/. dist-bundle/
+          mkdir -p dist-bundle/.next/static
+          cp -a .next/static/. dist-bundle/.next/static/
+
+          # Next standalone does not copy public/ into the bundle: the icons
+          # and the static images are served from there.
+          if [ -d public ]; then
+            cp -a public dist-bundle/public
+          fi
+
+          # Modules that must not ship to the phone:
+          # - sharp / @img: native x64 binaries, the phone is arm64
+          # - @emnapi: only used by the wasm image backend
+          # - typescript: build-time only, ~9 MB the phone never needs
+          rm -rf dist-bundle/node_modules/sharp \
+                 dist-bundle/node_modules/@img \
+                 dist-bundle/node_modules/@emnapi \
+                 dist-bundle/node_modules/typescript
+
+          # Drizzle migrations + sql.js WASM.
+          mkdir -p dist-bundle/drizzle dist-bundle/node_modules/sql.js/dist
+          cp -a drizzle/. dist-bundle/drizzle/
+          cp node_modules/sql.js/dist/sql-wasm.wasm dist-bundle/node_modules/sql.js/dist/
+
+          # Shared control files (installed once on the phone).
           cp ecosystem.config.cjs dist-bundle/
+          cp .env.example dist-bundle/.env.example
+          mkdir -p dist-bundle/scripts
+          cp scripts/*.sh dist-bundle/scripts/
+          cp scripts/auto-update.sh dist-bundle/auto-update.sh
+          cp scripts/install-termux.sh dist-bundle/install.sh
+          chmod +x dist-bundle/install.sh dist-bundle/auto-update.sh dist-bundle/scripts/*.sh
+
+          # Exact tag auto-update.sh compares against (readlink current).
+          echo "${TAG}" > dist-bundle/RELEASE_TAG
+
+          # Never ship local secrets or a local database. The standalone build
+          # copies .env* and data/ from the build machine, so strip them here.
+          rm -f dist-bundle/.env dist-bundle/.env.local dist-bundle/.env.*.local
+          rm -f dist-bundle/.env.production dist-bundle/.env.production.local
+          rm -rf dist-bundle/data
+
+          # Guard: no environment file (regular file or symlink) may reach the
+          # release artifact. .env.example is a template, not a secret.
+          if find dist-bundle \( -type f -o -type l \) -name '.env*' ! -name '.env.example' -print -quit | grep -q .; then
+            echo "ERROR: environment files leaked into the bundle:"
+            find dist-bundle \( -type f -o -type l \) -name '.env*' ! -name '.env.example' -ls
+            exit 1
+          fi
+
+          # Manifest covering every app file, migration, script, static asset
+          # and the sql.js WASM binary. Only the rest of node_modules is
+          # excluded to keep verification fast on a phone.
+          (
+            cd dist-bundle
+            {
+              find . -maxdepth 1 -type f ! -name 'MANIFEST.sha256' -print0
+              find scripts .next drizzle -type f -print0
+              if [ -d public ]; then find public -type f -print0; fi
+              printf '%s\0' './node_modules/sql.js/dist/sql-wasm.wasm'
+            } | LC_ALL=C sort -z | xargs -0 sha256sum
+          ) > manifest.sha256.tmp
+          mv manifest.sha256.tmp dist-bundle/MANIFEST.sha256
+
           tar -czf focus-center-standalone.tar.gz -C dist-bundle .
+          # Checksum published next to the asset: auto-update.sh verifies the
+          # download before it installs anything on the phone.
+          sha256sum focus-center-standalone.tar.gz > focus-center-standalone.tar.gz.sha256
+          echo "Bundle size: $(du -h focus-center-standalone.tar.gz | cut -f1)"
+          # sed, not head: head closes the pipe early, tar dies with SIGPIPE
+          # and "set -o pipefail" would fail the whole step.
+          tar -tzf focus-center-standalone.tar.gz | sed -n '1,20p'
+
+      - name: Smoke-test standalone bundle
+        if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
+        env:
+          TAG: ${{ steps.bundle.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sha256sum -c focus-center-standalone.tar.gz.sha256
+          SMOKE_DIR="$(mktemp -d)"
+          SERVER_PID=""
+          cleanup() {
+            [ -n "${SERVER_PID}" ] && kill "${SERVER_PID}" 2>/dev/null || true
+            rm -rf "${SMOKE_DIR}"
+          }
+          trap cleanup EXIT
+
+          mkdir -p "${SMOKE_DIR}/releases/${TAG}" "${SMOKE_DIR}/data"
+          tar -xzf focus-center-standalone.tar.gz -C "${SMOKE_DIR}/releases/${TAG}"
+          (cd "${SMOKE_DIR}/releases/${TAG}" && sha256sum -c MANIFEST.sha256 >/dev/null)
+          cp "${SMOKE_DIR}/releases/${TAG}/ecosystem.config.cjs" "${SMOKE_DIR}/ecosystem.config.cjs"
+          ln -sfn "releases/${TAG}" "${SMOKE_DIR}/current"
+
+          # Verify ecosystem.config.cjs loads in both shared and release-local modes.
+          node -e '
+            const shared = require(process.argv[1]);
+            const local = require(process.argv[2]);
+            if (!shared.apps || shared.apps.length < 2) throw new Error("shared ecosystem invalid");
+            if (!local.apps || local.apps.length !== 1) throw new Error("release-local ecosystem invalid");
+            if (shared.apps[0].env.APP_RELEASE !== process.argv[3]) throw new Error("shared APP_RELEASE mismatch");
+            if (local.apps[0].env.APP_RELEASE !== process.argv[3]) throw new Error("local APP_RELEASE mismatch");
+          ' "${SMOKE_DIR}/ecosystem.config.cjs" "${SMOKE_DIR}/releases/${TAG}/ecosystem.config.cjs" "${TAG}"
+
+          # Boot the extracted standalone server and verify /api/health + migrations.
+          (
+            cd "${SMOKE_DIR}/current"
+            NODE_ENV=production \
+            PORT=3199 \
+            HOSTNAME=127.0.0.1 \
+            DATABASE_PATH="${SMOKE_DIR}/data/focus-center.db" \
+            DB_STRICT_MIGRATIONS=1 \
+            APP_RELEASE="${TAG}" \
+            exec node server.js
+          ) > "${SMOKE_DIR}/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          OK=0
+          for _ in $(seq 1 30); do
+            BODY="$(curl -fsS --max-time 2 http://127.0.0.1:3199/api/health 2>/dev/null || true)"
+            if [ -n "${BODY}" ]; then
+              if printf '%s' "${BODY}" | node -e '
+                let s = "";
+                process.stdin.on("data", (d) => (s += d));
+                process.stdin.on("end", () => {
+                  const o = JSON.parse(s);
+                  if (o.status !== "ok") process.exit(1);
+                  if (o.db !== "connected") process.exit(1);
+                  if (o.release !== process.argv[1]) process.exit(1);
+                  if (typeof o.uptimeSec !== "number") process.exit(1);
+                });
+              ' "${TAG}" 2>/dev/null; then
+                OK=1
+                echo "Smoke test health OK: ${BODY}"
+                break
+              fi
+            fi
+            sleep 1
+          done
+          if [ "${OK}" -ne 1 ]; then
+            echo "ERROR: standalone bundle failed health smoke test:"
+            cat "${SMOKE_DIR}/server.log" || true
+            exit 1
+          fi
 
       - name: Upload standalone artifact
-        if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: focus-center-standalone
-          path: focus-center-standalone.tar.gz
+          path: |
+            focus-center-standalone.tar.gz
+            focus-center-standalone.tar.gz.sha256
           retention-days: 14
+          if-no-files-found: error
+
+  # Separate job with write access: the build job above must stay read-only.
+  publish-release:
+    name: Publish GitHub Release
+    needs: ci-build
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download standalone artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: focus-center-standalone
+          path: artifact
+
+      - name: Verify downloaded artifact checksum
+        run: |
+          set -euo pipefail
+          (cd artifact && sha256sum -c focus-center-standalone.tar.gz.sha256)
+
+      - name: Guard tag immutability and latest pointer
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.ci-build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Never silently overwrite an already-published release in place.
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1; then
+            echo "ERROR: published release '${TAG}' already exists; run workflow_dispatch for a new build instead." >&2
+            exit 1
+          fi
+          # Only mark as latest if this commit is still the tip of main
+          # (prevents a re-run of an older workflow from hijacking releases/latest).
+          MAIN_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)"
+          if [ "${MAIN_SHA}" = "${GITHUB_SHA}" ]; then
+            echo "make_latest=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "Commit ${GITHUB_SHA} is behind main (${MAIN_SHA}); publishing without make_latest."
+            echo "make_latest=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # Create as a draft first so both the tarball and its .sha256 finish
+      # uploading before the release becomes visible to phones via /releases/latest.
+      - name: Upload assets to draft GitHub Release
+        id: draft_release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: ${{ needs.ci-build.outputs.tag }}
+          name: "Focus Center ${{ needs.ci-build.outputs.built }} (build ${{ needs.ci-build.outputs.build }})"
+          body: "Built from commit `${{ github.sha }}` on `main`."
+          target_commitish: ${{ github.sha }}
+          draft: true
+          files: |
+            artifact/focus-center-standalone.tar.gz
+            artifact/focus-center-standalone.tar.gz.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish GitHub Release atomically
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ steps.draft_release.outputs.id }}
+          MAKE_LATEST: ${{ steps.guard.outputs.make_latest }}
+        run: |
+          set -euo pipefail
+          case "${RELEASE_ID}" in
+            ''|*[!0-9]*)
+              echo "ERROR: unexpected release id '${RELEASE_ID}'" >&2
+              exit 1
+              ;;
+          esac
+          gh api --method PATCH \
+            "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
+            -F draft=false \
+            -f make_latest="${MAKE_LATEST}" >/dev/null
+          echo "Published release id=${RELEASE_ID} (make_latest=${MAKE_LATEST})."
