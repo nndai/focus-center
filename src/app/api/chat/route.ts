@@ -33,6 +33,33 @@ const RECENT_HISTORY_WINDOW = 10;
 const SUMMARY_BATCH_THRESHOLD = 6;
 const MAX_TOOL_CALLS_PER_TURN = 10;
 
+function isAbortError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (err instanceof Error) {
+    return err.name === "AbortError" || err.name === "APIUserAbortError";
+  }
+  return false;
+}
+
+function safeEnqueue(
+  controller: ReadableStreamDefaultController,
+  chunk: Uint8Array
+): void {
+  try {
+    controller.enqueue(chunk);
+  } catch {
+    // Client already disconnected / stream closed
+  }
+}
+
+function safeClose(controller: ReadableStreamDefaultController): void {
+  try {
+    controller.close();
+  } catch {
+    // Already closed
+  }
+}
+
 interface CachedEpochSummary {
   upToId: string;
   summary: string;
@@ -334,21 +361,25 @@ export async function POST(request: Request) {
               apiKey: config.guestAi.apiKey,
               timeout: config.limits.aiTimeoutMs,
             });
-            const completion = await client.chat.completions.create({
-              model: config.guestAi.model,
-              max_tokens: config.limits.guestMaxOutputTokens,
-              stream: true,
-              messages: [
-                {
-                  role: "system",
-                  content: getGuestSystemPrompt(locale),
-                },
-                ...(parsedBody.guestHistory ?? []).slice(-6),
-                { role: "user", content: parsedBody.message },
-              ],
-            });
+            const completion = await client.chat.completions.create(
+              {
+                model: config.guestAi.model,
+                max_tokens: config.limits.guestMaxOutputTokens,
+                stream: true,
+                messages: [
+                  {
+                    role: "system",
+                    content: getGuestSystemPrompt(locale),
+                  },
+                  ...(parsedBody.guestHistory ?? []).slice(-6),
+                  { role: "user", content: parsedBody.message },
+                ],
+              },
+              { signal: request.signal }
+            );
             const maxGuestChars = config.limits.guestMaxOutputTokens * 4;
             for await (const chunk of completion) {
+              if (request.signal.aborted) break;
               const delta = chunk.choices[0]?.delta?.content ?? "";
               if (delta) {
                 const remainingChars = maxGuestChars - reply.length;
@@ -361,7 +392,7 @@ export async function POST(request: Request) {
                     ? delta.slice(0, remainingChars)
                     : delta;
                 reply += slice;
-                controller.enqueue(sseEncode({ type: "delta", content: slice }));
+                safeEnqueue(controller, sseEncode({ type: "delta", content: slice }));
                 if (reply.length >= maxGuestChars) {
                   completion.controller.abort();
                   break;
@@ -369,15 +400,17 @@ export async function POST(request: Request) {
               }
             }
           } catch (err) {
-            logger.error("chat", "guest_ai_error", {
-              ip,
-              model: config.guestAi.model,
-              durationMs: Date.now() - chatStart,
-              error: err,
-            });
-            reply =
-              "Không thể kết nối tới AI Provider lúc này. Vui lòng thử lại sau.";
-            controller.enqueue(sseEncode({ type: "delta", content: reply }));
+            if (!isAbortError(err, request.signal)) {
+              logger.error("chat", "guest_ai_error", {
+                ip,
+                model: config.guestAi.model,
+                durationMs: Date.now() - chatStart,
+                error: err,
+              });
+              reply =
+                "Không thể kết nối tới AI Provider lúc này. Vui lòng thử lại sau.";
+              safeEnqueue(controller, sseEncode({ type: "delta", content: reply }));
+            }
           }
         }
 
@@ -386,10 +419,12 @@ export async function POST(request: Request) {
           model: config.guestAi.model,
           remainingMessages: remaining,
           replyChars: reply.length,
+          aborted: request.signal.aborted,
           durationMs: Date.now() - chatStart,
         });
 
-        controller.enqueue(
+        safeEnqueue(
+          controller,
           sseEncode({
             type: "done",
             message: {
@@ -403,7 +438,7 @@ export async function POST(request: Request) {
             remainingMessages: remaining,
           })
         );
-        controller.close();
+        safeClose(controller);
       },
     });
 
@@ -486,16 +521,21 @@ export async function POST(request: Request) {
 
           let totalToolCalls = 0;
 
-          // Tool-calling loop with real SSE streaming (up to 6 rounds & 10 total tool calls)
+          // Tool-calling loop with real SSE streaming & graceful stop support
           for (let round = 0; round < 6; round++) {
-            const completion = await client.chat.completions.create({
-              model: config.ai.model,
-              max_tokens: config.limits.ownerMaxOutputTokens,
-              messages,
-              tools: AI_DB_TOOLS,
-              tool_choice: "auto",
-              stream: true,
-            });
+            if (request.signal.aborted) break;
+
+            const completion = await client.chat.completions.create(
+              {
+                model: config.ai.model,
+                max_tokens: config.limits.ownerMaxOutputTokens,
+                messages,
+                tools: AI_DB_TOOLS,
+                tool_choice: "auto",
+                stream: true,
+              },
+              { signal: request.signal }
+            );
 
             let roundContent = "";
             let emittedSeparator = false;
@@ -506,6 +546,7 @@ export async function POST(request: Request) {
             let lastToolIdx = -1;
 
             for await (const chunk of completion) {
+              if (request.signal.aborted) break;
               const delta = chunk.choices[0]?.delta;
               if (!delta) continue;
 
@@ -513,13 +554,15 @@ export async function POST(request: Request) {
                 if (finalReply && !emittedSeparator) {
                   emittedSeparator = true;
                   finalReply += "\n\n";
-                  controller.enqueue(
+                  safeEnqueue(
+                    controller,
                     sseEncode({ type: "delta", content: "\n\n" })
                   );
                 }
                 roundContent += delta.content;
                 finalReply += delta.content;
-                controller.enqueue(
+                safeEnqueue(
+                  controller,
                   sseEncode({ type: "delta", content: delta.content })
                 );
               }
@@ -548,6 +591,8 @@ export async function POST(request: Request) {
               }
             }
 
+            if (request.signal.aborted) break;
+
             const toolCalls = Array.from(toolCallMap.entries())
               .sort((a, b) => a[0] - b[0])
               .map(([idx, tc]) => ({
@@ -567,6 +612,8 @@ export async function POST(request: Request) {
                 tool_calls: toolCalls,
               });
               for (const tc of toolCalls) {
+                // Skip unstarted tools if the user already pressed Stop.
+                if (request.signal.aborted) break;
                 if (totalToolCalls >= MAX_TOOL_CALLS_PER_TURN) {
                   messages.push({
                     role: "tool",
@@ -584,13 +631,15 @@ export async function POST(request: Request) {
                 } catch {
                   args = {};
                 }
-                controller.enqueue(
+                safeEnqueue(
+                  controller,
                   sseEncode({
                     type: "tool",
                     name: tc.function.name,
                     label: getToolStatusLabel(tc.function.name, args, locale),
                   })
                 );
+                // Let an in-flight tool finish atomically so DB writes never half-complete.
                 const { result, mutated, clientAction: nextAction } =
                   await executeAiTool(tc.function.name, args);
                 mutated.forEach((m) => mutatedSet.add(m));
@@ -600,7 +649,10 @@ export async function POST(request: Request) {
                   tool_call_id: tc.id,
                   content: JSON.stringify(result),
                 });
+                // If user stopped while this tool was executing, stop right after it finishes.
+                if (request.signal.aborted) break;
               }
+              if (request.signal.aborted) break;
               continue;
             }
 
@@ -608,9 +660,10 @@ export async function POST(request: Request) {
           }
 
           finalReply = finalReply.trim();
-          if (!finalReply) {
+          if (!request.signal.aborted && !finalReply) {
             finalReply = "Mình đã cập nhật dữ liệu xong cho bạn rồi nhé!";
-            controller.enqueue(
+            safeEnqueue(
+              controller,
               sseEncode({ type: "delta", content: finalReply })
             );
           }
@@ -619,51 +672,61 @@ export async function POST(request: Request) {
             epoch,
             toolCalls: totalToolCalls,
             mutated: Array.from(mutatedSet),
+            aborted: request.signal.aborted,
             durationMs: Date.now() - chatStart,
           });
         } catch (err) {
-          logger.error("chat", "owner_ai_error", {
-            model: config.ai.model,
-            epoch,
-            durationMs: Date.now() - chatStart,
-            error: err,
-          });
-          finalReply = `Không thể kết nối AI Provider: ${
-            err instanceof Error ? err.message : "Lỗi không xác định"
-          }`;
-          controller.enqueue(sseEncode({ type: "delta", content: finalReply }));
+          if (!isAbortError(err, request.signal)) {
+            logger.error("chat", "owner_ai_error", {
+              model: config.ai.model,
+              epoch,
+              durationMs: Date.now() - chatStart,
+              error: err,
+            });
+            finalReply = `Không thể kết nối AI Provider: ${
+              err instanceof Error ? err.message : "Lỗi không xác định"
+            }`;
+            safeEnqueue(
+              controller,
+              sseEncode({ type: "delta", content: finalReply })
+            );
+          }
         }
       }
 
-      const assistantId = crypto.randomUUID();
-      const assistantCreatedAt = new Date().toISOString();
-      await withWrite((db) => {
-        db.insert(chatMessages)
-          .values({
-            id: assistantId,
-            role: "assistant",
-            content: finalReply,
-            context_epoch: epoch,
-            created_at: assistantCreatedAt,
-          })
-          .run();
-      });
+      finalReply = finalReply.trim();
+      if (finalReply) {
+        const assistantId = crypto.randomUUID();
+        const assistantCreatedAt = new Date().toISOString();
+        await withWrite((db) => {
+          db.insert(chatMessages)
+            .values({
+              id: assistantId,
+              role: "assistant",
+              content: finalReply,
+              context_epoch: epoch,
+              created_at: assistantCreatedAt,
+            })
+            .run();
+        });
 
-      controller.enqueue(
-        sseEncode({
-          type: "done",
-          message: {
-            id: assistantId,
-            role: "assistant",
-            content: finalReply,
-            context_epoch: epoch,
-            created_at: assistantCreatedAt,
-          },
-          mutated: Array.from(mutatedSet),
-          ...(clientAction ? { clientAction } : {}),
-        })
-      );
-      controller.close();
+        safeEnqueue(
+          controller,
+          sseEncode({
+            type: "done",
+            message: {
+              id: assistantId,
+              role: "assistant",
+              content: finalReply,
+              context_epoch: epoch,
+              created_at: assistantCreatedAt,
+            },
+            mutated: Array.from(mutatedSet),
+            ...(clientAction ? { clientAction } : {}),
+          })
+        );
+      }
+      safeClose(controller);
     },
   });
 

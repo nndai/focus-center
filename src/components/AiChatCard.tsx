@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ServerOff,
   Sparkles,
+  Square,
   StickyNote,
   Wrench,
   X,
@@ -522,10 +523,21 @@ export function AiChatCard() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const feedScrollbarWidth = useScrollbarWidth(feedRef);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
 
   const scrollToBottom = useCallback(() => {
     if (feedRef.current) {
@@ -589,6 +601,12 @@ export function AiChatCard() {
         saveGuestStore(store);
       }
 
+      const controller = new AbortController();
+      abortRef.current = controller;
+      let accumulated = "";
+      let receivedDone = false;
+      let hadTool = false;
+
       setStreaming(true);
       setStreamingText("");
       setActiveToolLabel(null);
@@ -597,6 +615,7 @@ export function AiChatCard() {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             message: text,
             locale,
@@ -629,7 +648,6 @@ export function AiChatCard() {
 
         const decoder = new TextDecoder();
         let buffer = "";
-        let accumulated = "";
 
         while (true) {
           const { value, done } = await reader.read();
@@ -662,6 +680,7 @@ export function AiChatCard() {
                 };
               };
               if (evt.type === "tool") {
+                hadTool = true;
                 setActiveToolLabel(
                   evt.label || (evt.name ? evt.name : t.chat.thinking)
                 );
@@ -670,6 +689,7 @@ export function AiChatCard() {
                 accumulated += evt.content;
                 setStreamingText(accumulated);
               } else if (evt.type === "done" && evt.message) {
+                receivedDone = true;
                 const finalMsg: ChatMessage =
                   authMode === "guest"
                     ? { ...evt.message, context_epoch: contextEpoch }
@@ -720,8 +740,53 @@ export function AiChatCard() {
           }
         }
       } catch {
-        setErrorMsg(t.chat.connectionError);
+        if (controller.signal.aborted) {
+          const partial = accumulated.trim();
+          if (!receivedDone && partial) {
+            const partialMsg: ChatMessage = {
+              id: `local-stopped-${Date.now()}`,
+              role: "assistant",
+              content: partial,
+              context_epoch: contextEpoch,
+              created_at: new Date().toISOString(),
+            };
+            setMessages((prev) => {
+              const updated = [...prev, partialMsg];
+              if (authMode === "guest") {
+                const store = loadGuestStore();
+                store.chatMessages = updated;
+                saveGuestStore(store);
+              }
+              return updated;
+            });
+          }
+          if (hadTool && authMode === "owner") {
+            // Allow the in-flight tool on the server to finish its DB write, then sync UI.
+            setTimeout(() => {
+              refreshTasks().catch(() => {});
+              refreshYoutube().catch(() => {});
+              bumpNoteRefresh();
+              fetch("/api/chat")
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => {
+                  if (d?.mode === "owner") {
+                    setMemoryCount(d.memoryCount ?? 0);
+                    setOwnerStats({
+                      done: d.todayDone ?? 0,
+                      total: d.todayTotal ?? 0,
+                    });
+                  }
+                })
+                .catch(() => {});
+            }, 400);
+          }
+        } else {
+          setErrorMsg(t.chat.connectionError);
+        }
       } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
         setStreaming(false);
         setStreamingText("");
         setActiveToolLabel(null);
@@ -1056,14 +1121,26 @@ export function AiChatCard() {
             placeholder={t.chat.inputPlaceholder}
             className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-5 text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
           />
-          <button
-            type="submit"
-            disabled={streaming || !input.trim()}
-            aria-label={t.chat.sendAria}
-            className="w-8 h-8 rounded btn-primary flex items-center justify-center disabled:opacity-40 disabled:shadow-none transition-colors shrink-0"
-          >
-            <ArrowUp className="w-4 h-4" />
-          </button>
+          {streaming ? (
+            <button
+              type="button"
+              onClick={handleStop}
+              title={t.chat.stopAria}
+              aria-label={t.chat.stopAria}
+              className="w-8 h-8 rounded btn-primary flex items-center justify-center transition-colors shrink-0"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              aria-label={t.chat.sendAria}
+              className="w-8 h-8 rounded btn-primary flex items-center justify-center disabled:opacity-40 disabled:shadow-none transition-colors shrink-0"
+            >
+              <ArrowUp className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </form>
     </section>

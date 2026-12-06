@@ -127,6 +127,7 @@ export const enMessages: Messages = {
     closeErrorAria: "Dismiss error",
     inputPlaceholder: "Message AI assistant...",
     sendAria: "Send message",
+    stopAria: "Stop response",
     guestQuotaError: "Guest daily limit reached.",
     connectionError: "Connection error to server.",
   },

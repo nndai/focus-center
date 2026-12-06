@@ -127,6 +127,7 @@ export const viMessages: Messages = {
     closeErrorAria: "Đóng thông báo lỗi",
     inputPlaceholder: "Nhắn tin cho trợ lý AI...",
     sendAria: "Gửi tin nhắn",
+    stopAria: "Dừng phản hồi",
     guestQuotaError: "Bạn đã hết lượt chat thử hôm nay.",
     connectionError: "Lỗi kết nối tới máy chủ.",
   },

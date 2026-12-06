@@ -120,6 +120,7 @@ export interface Messages {
     closeErrorAria: string;
     inputPlaceholder: string;
     sendAria: string;
+    stopAria: string;
     guestQuotaError: string;
     connectionError: string;
   };
