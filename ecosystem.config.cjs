@@ -181,10 +181,15 @@ for (const key of [
   "KEEP_RELEASES",
   "KEEP_BACKUPS",
   "PM2_APP_NAME",
+  "PM2_NAMESPACE",
   "UPDATER_APP_NAME",
 ]) {
   delete appEnv[key];
 }
+
+const pm2Namespace =
+  (fileEnv.PM2_NAMESPACE || "").trim() ||
+  "focus-center";
 
 // PM2 merges the environment of the CLI that starts the process with the
 // ecosystem env. filter_env removes the listed variables from the inherited
@@ -207,6 +212,7 @@ const TUNNEL_FILTER_ENV = [...APP_SECRET_VARS, "GITHUB_TOKEN"];
 
 const app = {
   name: fileEnv.PM2_APP_NAME || "focus-center",
+  namespace: pm2Namespace,
   cwd: APP_DIR,
   script: path.join(APP_DIR, "server.js"),
   instances: 1,
@@ -242,6 +248,7 @@ const apps = [app];
 if (IS_SHARED) {
   apps.push({
     name: fileEnv.UPDATER_APP_NAME || "fc-updater",
+    namespace: pm2Namespace,
     script: path.join(APP_ROOT, "scripts", "auto-update.sh"),
     interpreter: "bash",
     cwd: APP_ROOT,
@@ -269,6 +276,7 @@ if (IS_SHARED) {
   } else {
     apps.push({
       name: fileEnv.TUNNEL_APP_NAME || "fc-tunnel",
+      namespace: pm2Namespace,
       script: cloudflared,
       args: tunnelArgs,
       interpreter: "none",
