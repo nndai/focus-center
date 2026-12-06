@@ -215,8 +215,8 @@ export function PomodoroCard() {
       : 0;
 
   return (
-    <section className="bento-card rounded-lg border border-dark-outline-variant p-5 flex flex-col gap-3">
-      <header className="flex items-center justify-between gap-2">
+    <section className="bento-card rounded-lg border border-dark-outline-variant p-4 lg:p-5 flex flex-col gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <ClockFading className="w-3.5 h-3.5 text-dark-primary shrink-0" />
           <h2 className="inline-flex items-center font-mono text-[11px] leading-none uppercase text-dark-outline">

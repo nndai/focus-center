@@ -103,7 +103,7 @@ export function TasksCard() {
   return (
     <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col justify-between gap-2">
       <div className="flex flex-col gap-2 min-h-0">
-        <header className="flex items-center justify-between gap-2">
+        <header className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="font-mono text-[11px] uppercase text-dark-outline">
               {t.tasks.title}
