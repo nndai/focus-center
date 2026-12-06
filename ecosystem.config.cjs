@@ -29,14 +29,7 @@ function loadEnvFile(file) {
       if (eq <= 0) continue;
       const key = line.slice(0, eq).trim();
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-      let value = line.slice(eq + 1).trim();
-      if (
-        (value.startsWith('"') && value.endsWith('"')) ||
-        (value.startsWith("'") && value.endsWith("'"))
-      ) {
-        value = value.slice(1, -1);
-      }
-      out[key] = value;
+      out[key] = parseEnvValue(line.slice(eq + 1));
     }
   } catch {
     // Missing .env is fine; shell/PM2 env still applies.
@@ -44,13 +37,52 @@ function loadEnvFile(file) {
   return out;
 }
 
-const ROOT = __dirname;
-const fileEnv = loadEnvFile(path.join(ROOT, ".env"));
+/**
+ * Parse the value part of a .env line.
+ *
+ *   PORT=3000            -> "3000"
+ *   PORT=3000 # dev      -> "3000"      (inline comment after space or tab)
+ *   PORT="3000" # dev    -> "3000"      (quoted value + comment)
+ *   PASSWORD="a # b"     -> "a # b"     (# inside quotes is not a comment)
+ *   KEY=abc#nospace      -> "abc#nospace"
+ *
+ * The shell scripts implement the exact same rules so the app and deploy
+ * scripts never disagree about a value.
+ */
+function parseEnvValue(raw) {
+  const value = raw.trim();
+  const quote = value[0];
+  if (quote === '"' || quote === "'") {
+    const end = value.indexOf(quote, 1);
+    // A quoted value may be followed by a comment: PORT="3000" # dev
+    return end > 0 ? value.slice(1, end) : value.slice(1);
+  }
+  // Strip an inline comment after space or tab: PORT=3000 # dev
+  const comment = value.search(/[ \t]#/);
+  if (comment >= 0) return value.slice(0, comment).trim();
+  return value;
+}
 
-// PM2 needs the log directory to exist before it can open the log files.
+const ROOT = __dirname;
+
+/**
+ * The directory that holds releases/, current, .env and data/.
+ *
+ * The shared ecosystem file lives in that directory; the copy inside
+ * releases/<tag>/ is release-local and lives one level deeper. Both must read
+ * the same .env, resolve the same database, and write logs to the shared dir.
+ */
+const IS_RELEASE_LOCAL = path.basename(path.dirname(ROOT)) === "releases";
+const IS_SHARED = !IS_RELEASE_LOCAL;
+const APP_ROOT = IS_RELEASE_LOCAL ? path.dirname(path.dirname(ROOT)) : ROOT;
+
+// Always read .env from APP_ROOT (never from releases/<tag>/, which has no .env).
+const fileEnv = loadEnvFile(path.join(APP_ROOT, ".env"));
+
+// PM2 needs the log and data directories to exist before opening log files.
 for (const dir of ["logs", "data"]) {
   try {
-    fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
+    fs.mkdirSync(path.join(APP_ROOT, dir), { recursive: true });
   } catch {
     // Best effort.
   }
@@ -58,7 +90,8 @@ for (const dir of ["logs", "data"]) {
 
 /** Resolve a binary from PATH so PM2 does not look for ./cloudflared in cwd. */
 function resolveExecutable(name) {
-  if (!name || path.isAbsolute(name)) return name;
+  if (!name) return "";
+  if (path.isAbsolute(name)) return name;
   for (const dir of (process.env.PATH || "").split(path.delimiter)) {
     if (!dir) continue;
     const candidate = path.join(dir, name);
@@ -71,77 +104,106 @@ function resolveExecutable(name) {
       // Not a file, or not executable: keep looking.
     }
   }
-  return name;
-}
-
-function isDirectory(target) {
-  try {
-    return fs.statSync(target).isDirectory();
-  } catch {
-    return false;
-  }
+  return "";
 }
 
 // Shared config (run from ~/focus-center): app runs through ./current.
 // Release-local config (run from inside releases/<tag>): app runs in place and
 // updater/tunnel are not defined, to avoid duplicate tunnel processes.
-const CURRENT_LINK = path.join(ROOT, "current");
-const IS_SHARED = isDirectory(CURRENT_LINK);
+const CURRENT_LINK = path.join(APP_ROOT, "current");
 const APP_DIR = IS_SHARED ? CURRENT_LINK : ROOT;
+
+if (IS_SHARED && !fs.existsSync(CURRENT_LINK)) {
+  console.warn("[ecosystem] no release installed yet (./current is missing).");
+  console.warn(
+    "[ecosystem] install the first release with: bash scripts/auto-update.sh"
+  );
+}
 
 /** Release name used by /api/health verification. */
 function resolveRelease() {
+  if (IS_RELEASE_LOCAL) {
+    try {
+      const tag = fs
+        .readFileSync(path.join(ROOT, "RELEASE_TAG"), "utf8")
+        .trim()
+        .replace(/\//g, "-");
+      if (tag) return tag;
+    } catch {
+      // Fall through to directory name.
+    }
+    return path.basename(ROOT);
+  }
   try {
     return path.basename(fs.readlinkSync(CURRENT_LINK));
   } catch {
-    // Not a symlink (or no current): fall back to the release marker.
+    // Not a symlink (or missing current): try a RELEASE_TAG inside current/.
   }
   try {
-    return fs.readFileSync(path.join(ROOT, "RELEASE_TAG"), "utf8").trim() || "dev";
+    const tag = fs
+      .readFileSync(path.join(CURRENT_LINK, "RELEASE_TAG"), "utf8")
+      .trim()
+      .replace(/\//g, "-");
+    if (tag) return tag;
   } catch {
-    return "dev";
+    // Nothing to report.
   }
+  return "dev";
 }
 
 // The database must live outside releases/ so it survives updates/rollbacks.
-// A relative DATABASE_PATH would be resolved against the release directory by
-// Next standalone, which is exactly the bug we are avoiding.
+// A relative DATABASE_PATH is resolved against APP_ROOT, never against the
+// release directory (Next standalone resolves relative paths against cwd).
 const configuredDb = (fileEnv.DATABASE_PATH || "").trim();
 const databasePath =
   configuredDb && path.isAbsolute(configuredDb)
     ? configuredDb
-    : path.join(ROOT, "data", "focus-center.db");
+    : path.resolve(APP_ROOT, configuredDb || "data/focus-center.db");
 
 const port = fileEnv.PORT || "3000";
 // The tunnel is created in the Cloudflare dashboard (remotely-managed), so its
 // ingress rules live there and cloudflared only needs the token. cloudflared
 // reads TUNNEL_TOKEN from the environment, so the secret is not in its argv.
 const tunnelToken = (fileEnv.TUNNEL_TOKEN || "").trim();
-const tunnelArgs = "tunnel --no-autoupdate run";
+const tunnelArgs = ["tunnel", "--no-autoupdate", "run"];
 
 // Give cloudflared only its token, not the app's other .env secrets.
 const tunnelEnv = { TUNNEL_TOKEN: tunnelToken };
 
-// The app and updater do not need Cloudflare tunnel settings or credentials.
+// Keep deploy/tunnel/GitHub settings out of the Next.js server process.
 const appEnv = { ...fileEnv };
-delete appEnv.TUNNEL_TOKEN;
-delete appEnv.TUNNEL_APP_NAME;
-// The app never talks to GitHub: keep the release token out of its process.
-delete appEnv.GITHUB_TOKEN;
-
-// The updater only needs the release coordinates, not the app secrets
-// (OWNER_PASSWORD, SESSION_SECRET, AI keys). It falls back to reading .env
-// itself for anything missing.
-const updaterEnv = {
-  GITHUB_REPO: fileEnv.GITHUB_REPO || "",
-  GITHUB_TOKEN: fileEnv.GITHUB_TOKEN || "",
-  KEEP_RELEASES: fileEnv.KEEP_RELEASES || "3",
-  KEEP_BACKUPS: fileEnv.KEEP_BACKUPS || "5",
-};
-
-if (IS_SHARED && !tunnelToken) {
-  console.warn("[ecosystem] set TUNNEL_TOKEN in .env to start the tunnel");
+for (const key of [
+  "TUNNEL_TOKEN",
+  "TUNNEL_APP_NAME",
+  "GITHUB_TOKEN",
+  "GITHUB_REPO",
+  "UPDATE_CRON",
+  "KEEP_RELEASES",
+  "KEEP_BACKUPS",
+  "PM2_APP_NAME",
+  "UPDATER_APP_NAME",
+]) {
+  delete appEnv[key];
 }
+
+// PM2 merges the environment of the CLI that starts the process with the
+// ecosystem env. filter_env removes the listed variables from the inherited
+// environment so a shell that exports secrets does not leak them into a
+// process that does not need them.
+const APP_SECRET_VARS = [
+  "OWNER_PASSWORD",
+  "SESSION_SECRET",
+  "AI_API_KEY",
+  "GUEST_AI_API_KEY",
+];
+// The updater reads PORT, GITHUB_REPO, GITHUB_TOKEN, etc. fresh from .env on
+// every run instead of receiving static copies from PM2. That way .env edits
+// (e.g. changing PORT or rotating GITHUB_TOKEN) take effect on the next tick,
+// and GITHUB_TOKEN is never persisted in ~/.pm2/dump.pm2 or inherited by child
+// PM2 commands.
+const UPDATER_FILTER_ENV = [...APP_SECRET_VARS, "TUNNEL_TOKEN", "GITHUB_TOKEN"];
+// The tunnel needs nothing but its own token.
+const TUNNEL_FILTER_ENV = [...APP_SECRET_VARS, "GITHUB_TOKEN"];
 
 const app = {
   name: fileEnv.PM2_APP_NAME || "focus-center",
@@ -149,15 +211,12 @@ const app = {
   script: path.join(APP_DIR, "server.js"),
   instances: 1,
   exec_mode: "fork",
-  // PM2 injects the environment of the CLI that starts the process, and the
-  // ecosystem env only wins for the keys it declares. Without this filter the
-  // app would inherit GITHUB_TOKEN from the updater process that starts it.
   filter_env: ["GITHUB_TOKEN", "TUNNEL_TOKEN"],
   autorestart: true,
   watch: false,
   max_memory_restart: fileEnv.MAX_MEMORY || "300M",
-  out_file: path.join(ROOT, "logs", "out.log"),
-  error_file: path.join(ROOT, "logs", "error.log"),
+  out_file: path.join(APP_ROOT, "logs", "out.log"),
+  error_file: path.join(APP_ROOT, "logs", "error.log"),
   merge_logs: true,
   kill_timeout: 5000,
   exp_backoff_restart_delay: 100,
@@ -183,38 +242,48 @@ const apps = [app];
 if (IS_SHARED) {
   apps.push({
     name: fileEnv.UPDATER_APP_NAME || "fc-updater",
-    script: path.join(ROOT, "scripts", "auto-update.sh"),
+    script: path.join(APP_ROOT, "scripts", "auto-update.sh"),
     interpreter: "bash",
-    cwd: ROOT,
+    cwd: APP_ROOT,
     autorestart: false,
     cron_restart: fileEnv.UPDATE_CRON || "*/30 * * * *",
     kill_timeout: 10000,
-    out_file: path.join(ROOT, "logs", "updater.log"),
-    error_file: path.join(ROOT, "logs", "updater-error.log"),
+    filter_env: UPDATER_FILTER_ENV,
+    out_file: path.join(APP_ROOT, "logs", "updater.log"),
+    error_file: path.join(APP_ROOT, "logs", "updater-error.log"),
     merge_logs: true,
     env: {
-      ...updaterEnv,
-      APP_DIR: ROOT,
-      PM2_APP_NAME: fileEnv.PM2_APP_NAME || "focus-center",
-      PORT: port,
+      APP_DIR: APP_ROOT,
     },
   });
 
-  apps.push({
-    name: fileEnv.TUNNEL_APP_NAME || "fc-tunnel",
-    script: resolveExecutable("cloudflared"),
-    args: tunnelArgs,
-    interpreter: "none",
-    cwd: ROOT,
-    autorestart: true,
-    watch: false,
-    max_restarts: 50,
-    restart_delay: 5000,
-    out_file: path.join(ROOT, "logs", "tunnel.log"),
-    error_file: path.join(ROOT, "logs", "tunnel-error.log"),
-    merge_logs: true,
-    env: tunnelEnv,
-  });
+  // The tunnel needs a token: without one cloudflared exits immediately and
+  // PM2 would restart it 50 times before giving up.
+  const cloudflared = resolveExecutable("cloudflared");
+  if (!tunnelToken) {
+    console.warn("[ecosystem] set TUNNEL_TOKEN in .env to start the tunnel");
+  } else if (!cloudflared) {
+    console.warn(
+      "[ecosystem] cloudflared not found in PATH: the tunnel is not started"
+    );
+  } else {
+    apps.push({
+      name: fileEnv.TUNNEL_APP_NAME || "fc-tunnel",
+      script: cloudflared,
+      args: tunnelArgs,
+      interpreter: "none",
+      cwd: APP_ROOT,
+      autorestart: true,
+      watch: false,
+      max_restarts: 50,
+      restart_delay: 5000,
+      filter_env: TUNNEL_FILTER_ENV,
+      out_file: path.join(APP_ROOT, "logs", "tunnel.log"),
+      error_file: path.join(APP_ROOT, "logs", "tunnel-error.log"),
+      merge_logs: true,
+      env: tunnelEnv,
+    });
+  }
 }
 
 module.exports = { apps };

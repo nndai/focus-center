@@ -93,6 +93,11 @@ UPDATE_CRON=*/30 * * * *
 Leave `GITHUB_TOKEN` empty for a public repository. Use `127.0.0.1` for
 `HOSTNAME` so the app is reachable only through its tunnel.
 
+> `OWNER_PASSWORD` and `SESSION_SECRET` must be changed: the app refuses the
+> example values in production, so it would start but the owner login would
+> never work. The bootstrap, the installer and the updater all print a warning
+> while `.env` still carries them.
+
 Keep the token private:
 
 ```bash
@@ -153,14 +158,25 @@ release. The app is down only for a few seconds while the DB is copied.
 
 The health check is strict: the answer must report the expected release
 tag and the process uptime, otherwise the update is rolled back. A remote
-release that is **older** than the running one is skipped (CalVer tags are
-compared), so the phone never downgrades itself.
+release that is **older** than the running one is skipped (CalVer tags compare
+the monotonic build run number first, so `…-0043-10` is newer than `…-0043-9`
+and re-running an older CI job cannot downgrade the phone). `--force` overrides
+that guard when a manual downgrade is really needed.
 
 Every release also publishes `focus-center-standalone.tar.gz.sha256`. The
 updater verifies the downloaded archive against it **before** installing
 anything; a mismatch aborts the update and leaves the running release
-untouched. When you install a tarball by hand, drop the `.sha256` file next
-to it and the same check applies.
+untouched. The check is **fail-closed**: a release that publishes no
+checksum is refused, and a tarball installed by hand needs its `.sha256`
+file next to it (or an explicit `--force`).
+
+The bundle itself ships `MANIFEST.sha256`: `install.sh` verifies the files
+it is about to move into `releases/<tag>/`, so a corrupted download never
+becomes a running app.
+
+Only one update runs at a time: the updater and the installer share the
+`~/focus-center/.update.lock` file lock (`flock`), automatically released by the
+kernel if a process crashes.
 
 Verify:
 
@@ -284,8 +300,14 @@ Each project costs roughly one Node process (~100 MB) plus one `cloudflared`
 
 1. Install the **Termux:Boot** app from F-Droid.
 2. Open Termux:Boot once.
-3. `bootstrap-termux.sh` already created `~/.termux/boot/focus-center.sh`,
-   which runs `pm2 resurrect`.
+3. `bootstrap-termux.sh` already created `~/.termux/boot/focus-center.sh`.
+   It starts the app, the updater and the tunnel straight from
+   `ecosystem.config.cjs` with `--update-env`, so a changed `PORT` or a
+   changed secret in `.env` is applied on every boot. The app names are read
+   from `.env` too, so a custom `PM2_APP_NAME` keeps working.
+   (`pm2 resurrect` is deliberately not used: it restores the environment of
+   the last dump, and it would also start the apps of other projects that
+   share the PM2 daemon.)
 4. Make sure you ran `pm2 save` after starting the app/updater/tunnel.
 5. Disable battery optimization for Termux (Settings → Apps → Termux →
    Battery → Unrestricted).
@@ -327,9 +349,11 @@ The script keeps the 3 most recent releases (`KEEP_RELEASES`), 5 DB backups
   updater replaces only the app release inside `releases/`; the scripts and
   `ecosystem.config.cjs` stay as they are in the checkout. Run
   `git pull` to refresh them after CI published a new version of them.
-- **Tarball** (no git): the updater refreshes `scripts/auto-update.sh` and
-  `ecosystem.config.cjs` from the release itself. All local settings live in
-  `.env`, which is never overwritten.
+- **Tarball** (no git): the updater refreshes `scripts/*.sh` and
+  `ecosystem.config.cjs` from the release itself. The PM2 config is swapped
+  **before** the new release is started (and restored if the health check
+  fails), so a release that adds a variable is never started with the old
+  configuration. All local settings live in `.env`, which is never overwritten.
 
 ## 8. Troubleshooting
 

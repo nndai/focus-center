@@ -37,6 +37,11 @@ Thumbs.db
 releases/
 backups/
 .update-tmp/
-.update.lock/
+.update-tmp.*
+.check-tmp.*
+.update.lock
+.update.lock.*
+.ecosystem.config.cjs.prev
+ecosystem.config.cjs.new
 current
 current.legacy.*
