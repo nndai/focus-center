@@ -197,5 +197,6 @@ export const viMessages: Messages = {
     saveSettings: "Lưu cài đặt",
     savedMsg: "Đã lưu cài đặt.",
     saveError: "Lỗi khi lưu cài đặt.",
+    versionLabel: "Phiên bản",
   },
 };

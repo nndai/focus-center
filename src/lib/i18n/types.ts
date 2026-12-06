@@ -182,5 +182,6 @@ export interface Messages {
     saveSettings: string;
     savedMsg: string;
     saveError: string;
+    versionLabel: string;
   };
 }

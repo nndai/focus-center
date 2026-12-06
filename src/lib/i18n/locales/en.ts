@@ -197,5 +197,6 @@ export const enMessages: Messages = {
     saveSettings: "Save settings",
     savedMsg: "Settings saved.",
     saveError: "Failed to save settings.",
+    versionLabel: "Version",
   },
 };

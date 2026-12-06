@@ -30,6 +30,7 @@ export function SettingsModal() {
     setSettingsOpen,
     authMode,
     ownerName,
+    appRelease,
     weatherConfig,
     dayResetHour,
     updateDayResetHour,
@@ -445,6 +446,11 @@ export function SettingsModal() {
             </div>
           </form>
         )}
+
+        <div className="pt-2 border-t border-dark-outline-variant/60 flex items-center gap-1.5 text-[11px] text-dark-outline">
+          <span>{t.settings.versionLabel}:</span>
+          <span className="font-mono text-dark-on-surface-variant">{appRelease}</span>
+        </div>
       </div>
     </div>
   );
