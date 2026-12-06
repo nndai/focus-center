@@ -244,7 +244,7 @@ jobs:
 
   # Separate job with write access: the build job above must stay read-only.
   publish-release:
-    name: Publish GitHub Release (for auto-update.sh)
+    name: Publish GitHub Release
     needs: ci-build
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
