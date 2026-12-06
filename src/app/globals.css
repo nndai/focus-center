@@ -259,3 +259,56 @@ button:not(:disabled):active {
   background-clip: text;
   animation: ai-shimmer 1.9s linear infinite;
 }
+
+/* Centered ambient glow orb behind dot-matrix canvas */
+@keyframes pulse-orb-center {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.95);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+
+.fc-ambient-orb {
+  position: fixed;
+  border-radius: 9999px;
+  filter: blur(95px);
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: background 0.6s ease, opacity 0.6s ease;
+}
+
+.fc-orb-center {
+  width: 60vw;
+  height: 60vw;
+  max-width: 720px;
+  max-height: 720px;
+  top: 50%;
+  left: 50%;
+  transform: translate3d(-50%, -50%, 0);
+  background: radial-gradient(
+    circle,
+    rgb(var(--fc-primary) / 0.16) 0%,
+    rgb(var(--fc-primary) / 0.07) 42%,
+    rgb(var(--fc-primary) / 0) 74%
+  );
+  animation: pulse-orb-center 16s ease-in-out infinite alternate;
+}
+
+html.light .fc-orb-center {
+  background: radial-gradient(
+    circle,
+    rgb(var(--fc-primary) / 0.11) 0%,
+    rgb(var(--fc-primary) / 0.045) 42%,
+    rgb(var(--fc-primary) / 0) 74%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-orb-center {
+    animation: none;
+  }
+}

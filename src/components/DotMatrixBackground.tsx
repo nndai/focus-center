@@ -28,7 +28,8 @@ function parseRgbTriplet(
 }
 
 /**
- * Subtle interactive dot-matrix canvas background reacting to cursor proximity.
+ * Subtle interactive dot-matrix canvas background reacting to cursor proximity,
+ * layered over a single centered ambient glow orb using --fc-primary.
  */
 export function DotMatrixBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -204,10 +205,15 @@ export function DotMatrixBackground() {
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
+    <div
       aria-hidden="true"
-      className="fixed inset-0 w-full h-full bg-dark-background pointer-events-none z-0 transition-colors duration-200"
-    />
+      className="fixed inset-0 w-full h-full bg-dark-background pointer-events-none z-0 overflow-hidden transition-colors duration-200"
+    >
+      {/* Centered ambient glow orb using selected primary color */}
+      <div className="fc-ambient-orb fc-orb-center" />
+
+      {/* Original interactive dot-matrix canvas */}
+      <canvas ref={canvasRef} className="relative w-full h-full block" />
+    </div>
   );
 }
