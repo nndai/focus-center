@@ -7,10 +7,10 @@
 #   A) Extract the bundle flat into the app directory, then run it:
 #        mkdir -p ~/focus-center
 #        tar -xzf focus-center-standalone.tar.gz -C ~/focus-center
-#        cd ~/focus-center && bash install.sh
+#        cd ~/focus-center && bash scripts/install-termux.sh
 #
 #   B) Extract somewhere else and point APP_DIR at the destination:
-#        APP_DIR=~/focus-center bash /tmp/bundle/install.sh
+#        APP_DIR=~/focus-center bash /tmp/bundle/scripts/install-termux.sh
 #
 # Options:
 #   --force   allow installing a bundle without MANIFEST.sha256

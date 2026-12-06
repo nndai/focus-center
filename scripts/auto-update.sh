@@ -1016,13 +1016,6 @@ if [ ! -d "${APP_DIR}/.git" ] && [ -d "${RELEASE_DIR}/scripts" ]; then
       && mv -f "${APP_DIR}/scripts/${base}.new" "${APP_DIR}/scripts/${base}" \
       || rm -f "${APP_DIR}/scripts/${base}.new" 2>/dev/null || true
   done
-  # Keep the optional root copy in sync if the user has one.
-  if [ -f "${APP_DIR}/auto-update.sh" ] && [ -f "${RELEASE_DIR}/scripts/auto-update.sh" ]; then
-    cp -f "${RELEASE_DIR}/scripts/auto-update.sh" "${APP_DIR}/auto-update.sh.new" 2>/dev/null \
-      && chmod +x "${APP_DIR}/auto-update.sh.new" \
-      && mv -f "${APP_DIR}/auto-update.sh.new" "${APP_DIR}/auto-update.sh" \
-      || rm -f "${APP_DIR}/auto-update.sh.new" 2>/dev/null || true
-  fi
 fi
 
 # Reload the tunnel ONLY if ecosystem.config.cjs actually changed and the
