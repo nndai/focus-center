@@ -12,7 +12,8 @@ import { useI18n } from "@/lib/i18n";
  */
 export function DailyNoteCard() {
   const { locale, t } = useI18n();
-  const { authMode, todayDate, noteRefreshTick } = useFocus();
+  const { authMode, ready, todayDate, noteRefreshTick, bootstrapDailyNote } =
+    useFocus();
   const [noteDate, setNoteDate] = useState(todayDate);
   const [content, setContent] = useState("");
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
@@ -20,12 +21,26 @@ export function DailyNoteCard() {
   );
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedDateRef = useRef<string>("");
+  const consumedBootstrapRef = useRef<typeof bootstrapDailyNote>(null);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
     loadedDateRef.current = noteDate;
 
     if (authMode === "owner") {
+      if (
+        bootstrapDailyNote &&
+        consumedBootstrapRef.current !== bootstrapDailyNote &&
+        bootstrapDailyNote.note_date === noteDate &&
+        noteRefreshTick === 0
+      ) {
+        consumedBootstrapRef.current = bootstrapDailyNote;
+        setContent(bootstrapDailyNote.content ?? "");
+        setSaveStatus("saved");
+        return;
+      }
+
       fetch(`/api/notes?date=${encodeURIComponent(noteDate)}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -45,7 +60,7 @@ export function DailyNoteCard() {
     return () => {
       active = false;
     };
-  }, [authMode, noteDate, noteRefreshTick]);
+  }, [authMode, ready, noteDate, noteRefreshTick, bootstrapDailyNote]);
 
   function handleChange(nextVal: string) {
     setContent(nextVal);

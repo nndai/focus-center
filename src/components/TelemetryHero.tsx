@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Cloud,
   CloudRain,
@@ -54,11 +54,19 @@ function WeatherIcon({
  * Top status card showing live Vietnam clock, greeting, weather forecast, and year/day progress.
  */
 export function TelemetryHero() {
-  const { authMode, ownerName, weatherConfig, setSettingsOpen } = useFocus();
+  const {
+    ready,
+    authMode,
+    ownerName,
+    weatherConfig,
+    bootstrapWeather,
+    setSettingsOpen,
+  } = useFocus();
   const { locale, t } = useI18n();
 
   const [now, setNow] = useState<Date | null>(null);
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const consumedBootstrapWeatherRef = useRef<typeof bootstrapWeather>(null);
 
   useEffect(() => {
     setNow(new Date());
@@ -67,7 +75,22 @@ export function TelemetryHero() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
+
+    if (
+      bootstrapWeather &&
+      consumedBootstrapWeatherRef.current !== bootstrapWeather
+    ) {
+      consumedBootstrapWeatherRef.current = bootstrapWeather;
+      if (bootstrapWeather.data) {
+        setWeather(bootstrapWeather.data);
+      }
+      if (!bootstrapWeather.stale && bootstrapWeather.data) {
+        return;
+      }
+    }
+
     fetch("/api/weather")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -77,7 +100,7 @@ export function TelemetryHero() {
     return () => {
       active = false;
     };
-  }, [weatherConfig.city, weatherConfig.lat, weatherConfig.lon]);
+  }, [ready, bootstrapWeather, weatherConfig.city, weatherConfig.lat, weatherConfig.lon]);
 
   const parts = now ? getVnTimeParts(now) : null;
   const hh = parts ? String(parts.hour).padStart(2, "0") : "--";

@@ -57,6 +57,7 @@ export function PomodoroCard() {
     todayDate,
     pomodoroConfig,
     todayFocusCount,
+    bootstrapSlogan,
     updatePomodoroDurations,
     recordFocusCompletion,
   } = useFocus();
@@ -64,10 +65,30 @@ export function PomodoroCard() {
   const [slogan, setSlogan] = useState<{ en: string; vi: string } | null>(null);
   const [isSloganMultiline, setIsSloganMultiline] = useState(false);
   const sloganRef = useRef<HTMLParagraphElement | null>(null);
+  const consumedBootstrapSloganRef = useRef<typeof bootstrapSlogan>(null);
 
   useEffect(() => {
     if (!ready) return;
     let active = true;
+
+    if (
+      bootstrapSlogan &&
+      consumedBootstrapSloganRef.current !== bootstrapSlogan
+    ) {
+      consumedBootstrapSloganRef.current = bootstrapSlogan;
+      if (bootstrapSlogan.data?.en && bootstrapSlogan.data?.vi) {
+        setSlogan({ en: bootstrapSlogan.data.en, vi: bootstrapSlogan.data.vi });
+      }
+      if (
+        !bootstrapSlogan.stale &&
+        bootstrapSlogan.data?.date === todayDate &&
+        bootstrapSlogan.data.en &&
+        bootstrapSlogan.data.vi
+      ) {
+        return;
+      }
+    }
+
     fetch(`/api/slogan?date=${encodeURIComponent(todayDate)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -79,7 +100,7 @@ export function PomodoroCard() {
     return () => {
       active = false;
     };
-  }, [ready, todayDate]);
+  }, [ready, todayDate, bootstrapSlogan]);
 
   const [mode, setMode] = useState<"focus" | "break">("focus");
   const [running, setRunning] = useState(false);

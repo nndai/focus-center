@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Outfit, Geist, Geist_Mono } from "next/font/google";
+import { BOOTSTRAP_PRELOAD_SCRIPT } from "@/lib/bootstrap";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -40,6 +41,7 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: BOOTSTRAP_PRELOAD_SCRIPT }} />
       </head>
       <body className="bg-dark-surface-container-lowest text-dark-on-surface font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
         {children}

@@ -6,8 +6,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import type { BootstrapChatData, BootstrapPayload } from "@/lib/bootstrap";
 import {
   addDays,
   getMonthRange,
@@ -19,11 +21,14 @@ import {
   saveGuestStore,
   type GuestStoreData,
 } from "@/lib/guest-store";
+import type { DailySlogan } from "@/lib/slogan";
 import type {
+  DailyNote,
   FocusSession,
   Task,
   YoutubeTrack,
 } from "@/lib/types";
+import type { WeatherPayload } from "@/lib/weather-cache";
 
 export interface WeatherConfigState {
   city: string;
@@ -65,6 +70,10 @@ interface FocusContextValue {
   yesterdayUnfinished: Task[];
   todayFocusCount: number;
   youtubeTracks: YoutubeTrack[];
+  bootstrapDailyNote: DailyNote | null;
+  bootstrapChat: BootstrapChatData | null;
+  bootstrapWeather: { data: WeatherPayload | null; stale: boolean } | null;
+  bootstrapSlogan: { data: DailySlogan | null; stale: boolean } | null;
   guestSessions: FocusSession[];
   guestAllTasks: Task[];
   settingsOpen: boolean;
@@ -171,6 +180,21 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const [ownerYoutubeTracks, setOwnerYoutubeTracks] = useState<YoutubeTrack[]>(
     []
   );
+  const [bootstrapDailyNote, setBootstrapDailyNote] = useState<DailyNote | null>(
+    null
+  );
+  const [bootstrapChat, setBootstrapChat] = useState<BootstrapChatData | null>(
+    null
+  );
+  const [bootstrapWeather, setBootstrapWeather] = useState<{
+    data: WeatherPayload | null;
+    stale: boolean;
+  } | null>(null);
+  const [bootstrapSlogan, setBootstrapSlogan] = useState<{
+    data: DailySlogan | null;
+    stale: boolean;
+  } | null>(null);
+  const lastTasksKeyRef = useRef<string | null>(null);
 
   const [guestData, setGuestData] = useState<GuestStoreData | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -194,28 +218,39 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const refreshOwnerTasks = useCallback(
     async (selDate: string, calM: { year: number; month: number }) => {
       const weekDays = getWeekRange(todayDate);
+      const weekFrom = weekDays[0];
+      const weekTo = weekDays[6];
       const { from: mFrom, to: mTo } = getMonthRange(calM.year, calM.month);
+      let rangeFrom = weekFrom < mFrom ? weekFrom : mFrom;
+      let rangeTo = weekTo > mTo ? weekTo : mTo;
+      if (selDate < rangeFrom) rangeFrom = selDate;
+      if (selDate > rangeTo) rangeTo = selDate;
 
-      const [selRes, weekRes, monthRes] = await Promise.all([
-        fetch(`/api/tasks?date=${encodeURIComponent(selDate)}`),
-        fetch(`/api/tasks?from=${weekDays[0]}&to=${weekDays[6]}`),
-        fetch(`/api/tasks?from=${mFrom}&to=${mTo}`),
+      const needYesterday = selDate === todayDate;
+      const [rangeRes, todayRes] = await Promise.all([
+        fetch(`/api/tasks?from=${rangeFrom}&to=${rangeTo}`),
+        needYesterday
+          ? fetch(`/api/tasks?date=${encodeURIComponent(selDate)}`)
+          : Promise.resolve(null),
       ]);
 
-      if (selRes.ok) {
-        const d = await selRes.json();
-        setOwnerSelectedTasks(d.tasks ?? []);
-        if (selDate === todayDate) {
-          setOwnerYesterdayUnfinished(d.yesterdayUnfinished ?? []);
+      if (rangeRes.ok) {
+        const d = await rangeRes.json();
+        const all: Task[] = d.tasks ?? [];
+        setOwnerWeekTasks(
+          all.filter((t) => t.task_date >= weekFrom && t.task_date <= weekTo)
+        );
+        setOwnerMonthTasks(
+          all.filter((t) => t.task_date >= mFrom && t.task_date <= mTo)
+        );
+        if (!needYesterday) {
+          setOwnerSelectedTasks(all.filter((t) => t.task_date === selDate));
         }
       }
-      if (weekRes.ok) {
-        const d = await weekRes.json();
-        setOwnerWeekTasks(d.tasks ?? []);
-      }
-      if (monthRes.ok) {
-        const d = await monthRes.json();
-        setOwnerMonthTasks(d.tasks ?? []);
+      if (todayRes && todayRes.ok) {
+        const d = await todayRes.json();
+        setOwnerSelectedTasks(d.tasks ?? []);
+        setOwnerYesterdayUnfinished(d.yesterdayUnfinished ?? []);
       }
     },
     [todayDate]
@@ -258,43 +293,65 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAll = useCallback(async () => {
     try {
-      const settingsRes = await fetch("/api/settings");
-      if (!settingsRes.ok) return;
-      const s = await settingsRes.json();
-      setAuthMode(s.mode);
-      setOwnerName(s.ownerName);
-      setWeatherConfig(s.weather);
-      setAiConfigured(Boolean(s.aiConfigured));
-      if (typeof s.appRelease === "string" && s.appRelease) {
-        setAppRelease(s.appRelease);
+      let data: BootstrapPayload | null = null;
+      if (typeof window !== "undefined" && window.__fcBootstrapPromise) {
+        const pending = window.__fcBootstrapPromise;
+        delete window.__fcBootstrapPromise;
+        data = await pending;
+      }
+      if (!data) {
+        const res = await fetch("/api/bootstrap");
+        if (!res.ok) return;
+        data = (await res.json()) as BootstrapPayload;
       }
 
-      if (s.mode === "owner") {
-        setPomodoroConfig(s.pomodoro);
-        applyDayResetHour(typeof s.dayResetHour === "number" ? s.dayResetHour : 0);
-        const [, pomoRes, ytRes] = await Promise.all([
-          refreshOwnerTasks(selectedDate, calendarMonth),
-          fetch("/api/pomodoro"),
-          fetch("/api/youtube"),
-        ]);
-        if (pomoRes.ok) {
-          const pd = await pomoRes.json();
-          setOwnerTodayFocusCount(pd.todayFocusCount ?? 0);
-        }
-        if (ytRes.ok) {
-          const yd = await ytRes.json();
-          setOwnerYoutubeTracks(yd.tracks ?? []);
-        }
+      setAuthMode(data.mode);
+      setOwnerName(data.ownerName);
+      setWeatherConfig(data.weather);
+      setAiConfigured(Boolean(data.aiConfigured));
+      if (typeof data.appRelease === "string" && data.appRelease) {
+        setAppRelease(data.appRelease);
+      }
+      setBootstrapWeather({
+        data: data.weatherData ?? null,
+        stale: data.weatherStale ?? true,
+      });
+      setBootstrapSlogan({
+        data: data.slogan ?? null,
+        stale: data.sloganStale ?? true,
+      });
+
+      if (data.mode === "owner") {
+        setPomodoroConfig(data.pomodoro);
+        const resetHour =
+          typeof data.dayResetHour === "number" ? data.dayResetHour : 0;
+        applyDayResetHour(resetHour);
+
+        const [ty, tm] = data.today.split("-").map(Number);
+        setSelectedDate(data.today);
+        setCalendarMonthState({ year: ty, month: tm });
+        lastTasksKeyRef.current = `${data.today}|${ty}-${tm}`;
+
+        setOwnerSelectedTasks(data.selectedTasks ?? []);
+        setOwnerWeekTasks(data.weekTasks ?? []);
+        setOwnerMonthTasks(data.monthTasks ?? []);
+        setOwnerYesterdayUnfinished(data.yesterdayUnfinished ?? []);
+        setOwnerTodayFocusCount(data.todayFocusCount ?? 0);
+        setOwnerYoutubeTracks(data.youtubeTracks ?? []);
+        setBootstrapDailyNote(data.dailyNote ?? null);
+        setBootstrapChat(data.chat ?? null);
       } else {
         const g = loadGuestStore();
         setGuestData(g);
         setPomodoroConfig(g.pomodoro);
         applyDayResetHour(typeof g.dayResetHour === "number" ? g.dayResetHour : 0);
+        setBootstrapDailyNote(null);
+        setBootstrapChat(data.chat ?? null);
       }
     } finally {
       setReady(true);
     }
-  }, [applyDayResetHour, calendarMonth, refreshOwnerTasks, selectedDate]);
+  }, [applyDayResetHour]);
 
   useEffect(() => {
     refreshAll();
@@ -302,6 +359,9 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!ready || authMode !== "owner") return;
+    const key = `${selectedDate}|${calendarMonth.year}-${calendarMonth.month}`;
+    if (lastTasksKeyRef.current === key) return;
+    lastTasksKeyRef.current = key;
     refreshOwnerTasks(selectedDate, calendarMonth);
   }, [ready, authMode, selectedDate, calendarMonth, refreshOwnerTasks]);
 
@@ -750,6 +810,10 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     calendarMonth,
     setCalendarMonth,
     ...derived,
+    bootstrapDailyNote,
+    bootstrapChat,
+    bootstrapWeather,
+    bootstrapSlogan,
     settingsOpen,
     setSettingsOpen,
     reviewOpen,
