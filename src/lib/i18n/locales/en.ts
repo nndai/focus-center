@@ -79,6 +79,10 @@ export const enMessages: Messages = {
     titlePlaceholder: "Label (optional)...",
     invalidLink: "Invalid YouTube link.",
     deleteTrackAria: "Delete track",
+    modeOnce: "Play once",
+    modeRepeatOne: "Repeat track",
+    modeLoopList: "Loop playlist",
+    modeShuffle: "Shuffle loop",
   },
   pomodoro: {
     title: "POMODORO",

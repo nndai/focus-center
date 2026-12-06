@@ -78,6 +78,10 @@ export interface Messages {
     titlePlaceholder: string;
     invalidLink: string;
     deleteTrackAria: string;
+    modeOnce: string;
+    modeRepeatOne: string;
+    modeLoopList: string;
+    modeShuffle: string;
   };
   pomodoro: {
     title: string;

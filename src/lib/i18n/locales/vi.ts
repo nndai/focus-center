@@ -79,6 +79,10 @@ export const viMessages: Messages = {
     titlePlaceholder: "Tên gợi nhớ (tùy chọn)...",
     invalidLink: "Link không hợp lệ.",
     deleteTrackAria: "Xóa bài nhạc",
+    modeOnce: "Phát 1 lần",
+    modeRepeatOne: "Phát lặp lại",
+    modeLoopList: "Loop danh sách",
+    modeShuffle: "Loop ngẫu nhiên",
   },
   pomodoro: {
     title: "POMODORO",
