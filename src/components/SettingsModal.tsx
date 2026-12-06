@@ -30,6 +30,7 @@ export function SettingsModal() {
     setSettingsOpen,
     authMode,
     ownerName,
+    appRelease,
     weatherConfig,
     dayResetHour,
     updateDayResetHour,
@@ -126,7 +127,7 @@ export function SettingsModal() {
       onClick={() => setSettingsOpen(false)}
     >
       <div
-        className="w-full max-w-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto custom-scroll"
+        className="w-full max-w-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh] overflow-y-auto custom-scroll"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -445,6 +446,11 @@ export function SettingsModal() {
             </div>
           </form>
         )}
+
+        <div className="pt-2 border-t border-dark-outline-variant/60 flex items-center gap-1.5 text-[11px] text-dark-outline">
+          <span>{t.settings.versionLabel}:</span>
+          <span className="font-mono text-dark-on-surface-variant">{appRelease}</span>
+        </div>
       </div>
     </div>
   );

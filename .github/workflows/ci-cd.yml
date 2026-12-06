@@ -115,9 +115,7 @@ jobs:
           cp .env.example dist-bundle/.env.example
           mkdir -p dist-bundle/scripts
           cp scripts/*.sh dist-bundle/scripts/
-          cp scripts/auto-update.sh dist-bundle/auto-update.sh
-          cp scripts/install-termux.sh dist-bundle/install.sh
-          chmod +x dist-bundle/install.sh dist-bundle/auto-update.sh dist-bundle/scripts/*.sh
+          chmod +x dist-bundle/scripts/*.sh
 
           # Exact tag auto-update.sh compares against (readlink current).
           echo "${TAG}" > dist-bundle/RELEASE_TAG
@@ -270,7 +268,6 @@ jobs:
           TAG: ${{ needs.ci-build.outputs.tag }}
         run: |
           set -euo pipefail
-          echo "short_sha=${GITHUB_SHA:0:7}" >> "${GITHUB_OUTPUT}"
 
           # Never silently overwrite an already-published release in place.
           TAG_CHECKED=0
@@ -320,8 +317,7 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ needs.ci-build.outputs.tag }}
-          name: "Focus Center ${{ needs.ci-build.outputs.built }} (build ${{ needs.ci-build.outputs.build }})"
-          body: "Built from commit [`${{ steps.guard.outputs.short_sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}) on `main`."
+          name: "${{ needs.ci-build.outputs.built }} (build ${{ needs.ci-build.outputs.build }})"
           target_commitish: ${{ github.sha }}
           draft: true
           files: |

@@ -4,7 +4,7 @@
 #
 # Installs the runtime, PM2, log rotation, creates the directory layout and a
 # Termux:Boot script. It does NOT install the app itself; use
-# auto-update.sh (or install.sh from a release bundle).
+# auto-update.sh (or scripts/install-termux.sh from a release bundle).
 #
 # Usage:
 #   bash scripts/bootstrap-termux.sh
@@ -54,7 +54,20 @@ fi
 
 log "installing packages..."
 pkg update -y
-pkg install -y nodejs-lts cloudflared tar curl git coreutils findutils util-linux nano
+pkg install -y cloudflared tar curl git coreutils findutils util-linux resolv-conf nano
+# Only install nodejs-lts if node is not already present (avoids conflicting
+# with an existing Termux `nodejs` package).
+if ! command -v node >/dev/null 2>&1; then
+  pkg install -y nodejs-lts
+fi
+
+# cloudflared's Go DNS resolver reads $PREFIX/etc/resolv.conf on Termux; if it
+# is missing or empty, Go falls back to [::1]:53 and tunnel startup fails.
+if [ -n "${PREFIX-}" ] && [ ! -s "${PREFIX}/etc/resolv.conf" ]; then
+  mkdir -p "${PREFIX}/etc"
+  printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "${PREFIX}/etc/resolv.conf"
+  log "created ${PREFIX}/etc/resolv.conf (1.1.1.1 / 8.8.8.8) for cloudflared DNS."
+fi
 
 log "installing PM2 + log rotation..."
 npm install -g pm2

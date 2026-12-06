@@ -49,6 +49,7 @@ interface FocusContextValue {
   authMode: "owner" | "guest";
   ownerName: string;
   aiConfigured: boolean;
+  appRelease: string;
   weatherConfig: WeatherConfigState;
   pomodoroConfig: PomodoroConfigState;
   dayResetHour: number;
@@ -143,6 +144,7 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const [authMode, setAuthMode] = useState<"owner" | "guest">("guest");
   const [ownerName, setOwnerName] = useState("Khách");
   const [aiConfigured, setAiConfigured] = useState(false);
+  const [appRelease, setAppRelease] = useState("dev");
   const [weatherConfig, setWeatherConfig] = useState<WeatherConfigState>({
     city: "TP.HCM",
     lat: 10.8231,
@@ -263,6 +265,9 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
       setOwnerName(s.ownerName);
       setWeatherConfig(s.weather);
       setAiConfigured(Boolean(s.aiConfigured));
+      if (typeof s.appRelease === "string" && s.appRelease) {
+        setAppRelease(s.appRelease);
+      }
 
       if (s.mode === "owner") {
         setPomodoroConfig(s.pomodoro);
@@ -734,6 +739,7 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     authMode,
     ownerName,
     aiConfigured,
+    appRelease,
     weatherConfig,
     pomodoroConfig,
     dayResetHour,

@@ -16,8 +16,8 @@ export default function HomePage() {
     <I18nProvider>
       <FocusProvider>
         <DotMatrixBackground />
-        <main className="relative z-10 h-dvh w-full p-4 flex items-center justify-center overflow-y-auto overflow-x-hidden">
-          <div className="bento-zoom w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <main className="relative z-10 min-h-dvh w-full p-3 sm:p-4 pb-6 lg:pb-4 flex flex-col items-center lg:h-dvh lg:justify-center lg:overflow-y-auto overflow-x-clip">
+          <div className="bento-zoom w-full max-w-7xl my-auto grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
             {/* LEFT COLUMN (7 cols): Telemetry, Tasks, Calendar, YouTube, Daily Note */}
             <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3 content-stretch">
               <TelemetryHero />

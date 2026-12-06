@@ -140,7 +140,7 @@ mkdir -p ~/focus-center
 tar -xzf ~/storage/downloads/focus-center-standalone.tar.gz -C ~/focus-center
 cd ~/focus-center
 bash scripts/bootstrap-termux.sh   # if node/cloudflared/pm2 are missing
-bash install.sh                    # move the payload into releases/ + start PM2
+bash scripts/install-termux.sh     # move the payload into releases/ + start PM2
 nano .env                          # fill in secrets + GITHUB_REPO
 pm2 startOrReload ecosystem.config.cjs --only focus-center --update-env
 ```
@@ -170,7 +170,7 @@ untouched. The check is **fail-closed**: a release that publishes no
 checksum is refused, and a tarball installed by hand needs its `.sha256`
 file next to it (or an explicit `--force`).
 
-The bundle itself ships `MANIFEST.sha256`: `install.sh` verifies the files
+The bundle itself ships `MANIFEST.sha256`: `scripts/install-termux.sh` verifies the files
 it is about to move into `releases/<tag>/`, so a corrupted download never
 becomes a running app.
 

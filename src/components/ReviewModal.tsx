@@ -96,7 +96,7 @@ export function ReviewModal() {
       onClick={() => setReviewOpen(false)}
     >
       <div
-        className="w-full max-w-xl rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 shadow-2xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto custom-scroll"
+        className="w-full max-w-xl rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-4 sm:p-5 shadow-2xl flex flex-col gap-4 max-h-[90dvh] overflow-y-auto custom-scroll"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

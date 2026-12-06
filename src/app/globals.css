@@ -117,9 +117,13 @@ html.light {
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
   background-color: rgb(var(--fc-background));
+}
+
+body {
+  overflow-x: clip;
 }
 
 @media (min-width: 1024px) {

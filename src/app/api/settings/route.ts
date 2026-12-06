@@ -40,6 +40,7 @@ export async function GET(request: Request) {
       aiConfigured: isOwner
         ? Boolean(config.ai.apiKey)
         : Boolean(config.guestAi.apiKey),
+      appRelease: process.env.APP_RELEASE?.trim() || "dev",
     });
   });
 }
