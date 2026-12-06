@@ -47,7 +47,7 @@ export const viMessages: Messages = {
     deleteAria: "Xóa nhiệm vụ",
   },
   calendar: {
-    weekdays: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"],
+    weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
     prevMonthAria: "Tháng trước",
     nextMonthAria: "Tháng sau",
     monthHeader: (month, year) => `THÁNG ${String(month).padStart(2, "0")} • ${year}`,
@@ -79,6 +79,10 @@ export const viMessages: Messages = {
     titlePlaceholder: "Tên gợi nhớ (tùy chọn)...",
     invalidLink: "Link không hợp lệ.",
     deleteTrackAria: "Xóa bài nhạc",
+    modeOnce: "Phát 1 lần",
+    modeRepeatOne: "Phát lặp lại",
+    modeLoopList: "Loop danh sách",
+    modeShuffle: "Loop ngẫu nhiên",
   },
   pomodoro: {
     title: "POMODORO",
@@ -127,6 +131,7 @@ export const viMessages: Messages = {
     closeErrorAria: "Đóng thông báo lỗi",
     inputPlaceholder: "Nhắn tin cho trợ lý AI...",
     sendAria: "Gửi tin nhắn",
+    stopAria: "Dừng phản hồi",
     guestQuotaError: "Bạn đã hết lượt chat thử hôm nay.",
     connectionError: "Lỗi kết nối tới máy chủ.",
   },

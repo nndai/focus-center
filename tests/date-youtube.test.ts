@@ -24,9 +24,10 @@ describe("Date helpers", () => {
     expect(week[6]).toBe("2026-12-06");
   });
 
-  it("generates 42-cell month calendar grid including Dec 31", () => {
+  it("generates 42-cell Monday-first month calendar grid including Dec 31", () => {
     const grid = getMonthCalendarGrid(2026, 12);
     expect(grid).toHaveLength(42);
+    expect(grid[0].dateStr).toBe("2026-11-30"); // Monday
     const decDays = grid.filter((c) => c.inCurrentMonth);
     expect(decDays).toHaveLength(31);
     expect(decDays[0].dateStr).toBe("2026-12-01");

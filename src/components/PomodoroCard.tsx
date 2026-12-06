@@ -234,7 +234,7 @@ export function PomodoroCard() {
           {/* Focus duration pill with inline - / + when selected & idle */}
           <div
             className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${mode === "focus"
-              ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
+              ? "bg-dark-primary/15 border-dark-primary/50 text-dark-primary px-1 py-0.5"
               : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
               }`}
           >
@@ -277,7 +277,7 @@ export function PomodoroCard() {
           {/* Break duration pill with inline - / + when selected & idle */}
           <div
             className={`inline-flex items-center gap-0.5 rounded font-mono text-[11px] border transition-colors ${mode === "break"
-              ? "bg-dark-surface-container-high border-dark-primary text-dark-primary px-1 py-0.5"
+              ? "bg-dark-primary/15 border-dark-primary/50 text-dark-primary px-1 py-0.5"
               : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-outline px-2 py-0.5"
               }`}
           >

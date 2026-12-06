@@ -6,10 +6,12 @@ import {
   ArrowUp,
   Bot,
   Check,
+  Copy,
   ListChecks,
   RotateCcw,
   ServerOff,
   Sparkles,
+  Square,
   StickyNote,
   Wrench,
   X,
@@ -17,6 +19,7 @@ import {
 import { useFocus } from "@/components/FocusProvider";
 import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
 import { useI18n } from "@/lib/i18n";
+import { useScrollbarWidth } from "@/lib/use-scrollbar-width";
 import type { ChatMessage } from "@/lib/types";
 
 const INLINE_COLOR_CLASSES: Record<string, string> = {
@@ -173,6 +176,76 @@ function parseTableAlign(cell: string): "left" | "center" | "right" {
   return "left";
 }
 
+function MarkdownCodeBlock({
+  lang,
+  code,
+}: {
+  lang: string;
+  code: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  async function handleCopy() {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = code;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopied(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }
+
+  return (
+    <div className="rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden my-0.5">
+      <div className="px-2.5 py-1 border-b border-dark-outline-variant flex items-center justify-between gap-2 bg-dark-surface-container/40">
+        <span className="font-mono text-[10px] uppercase text-dark-outline truncate">
+          {lang || "code"}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          title={copied ? "Copied" : "Copy code"}
+          aria-label={copied ? "Copied" : "Copy code"}
+          className={`w-6 h-6 rounded flex items-center justify-center transition-all duration-200 shrink-0 active:scale-90 ${
+            copied
+              ? "text-success"
+              : "text-dark-outline hover:text-dark-primary hover:bg-dark-surface-container/70"
+          }`}
+        >
+          {copied ? (
+            <Check className="w-3.5 h-3.5" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" />
+          )}
+        </button>
+      </div>
+      <pre className="p-2.5 overflow-x-auto custom-scroll font-mono text-[11px] leading-relaxed text-dark-on-surface">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 function SimpleMarkdown({ content }: { content: string }) {
   const lines = content.split("\n");
   const blocks: React.ReactNode[] = [];
@@ -194,19 +267,11 @@ function SimpleMarkdown({ content }: { content: string }) {
       }
       if (i < lines.length) i++;
       blocks.push(
-        <div
+        <MarkdownCodeBlock
           key={`code-${startIdx}`}
-          className="rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden my-0.5"
-        >
-          {lang && (
-            <div className="px-2.5 py-1 border-b border-dark-outline-variant font-mono text-[10px] uppercase text-dark-outline">
-              {lang}
-            </div>
-          )}
-          <pre className="p-2.5 overflow-x-auto custom-scroll font-mono text-[11px] leading-relaxed text-dark-on-surface">
-            <code>{codeLines.join("\n")}</code>
-          </pre>
-        </div>
+          lang={lang}
+          code={codeLines.join("\n")}
+        />
       );
       continue;
     }
@@ -386,19 +451,28 @@ function SimpleMarkdown({ content }: { content: string }) {
 }
 
 const THINKING_DOTS = [
-  { color: "bg-sky-400", delay: "0ms" },
-  { color: "bg-indigo-400", delay: "160ms" },
-  { color: "bg-emerald-400", delay: "320ms" },
+  {
+    color: "bg-dark-tertiary shadow-[0_0_8px_rgb(var(--fc-tertiary)/0.85)]",
+    delay: "0ms",
+  },
+  {
+    color: "bg-dark-primary shadow-[0_0_8px_rgb(var(--fc-primary)/0.85)]",
+    delay: "150ms",
+  },
+  {
+    color: "bg-success shadow-[0_0_8px_rgb(var(--fc-success)/0.8)]",
+    delay: "300ms",
+  },
 ];
 
 function AiThinkingDots() {
   return (
-    <span className="inline-flex items-center gap-1" aria-hidden="true">
+    <span className="inline-flex items-center gap-1.5" aria-hidden="true">
       {THINKING_DOTS.map((dot, idx) => (
         <span
           key={idx}
           style={{ animationDelay: dot.delay }}
-          className={`w-1.5 h-1.5 rounded-full ai-dot-wave ${dot.color}`}
+          className={`w-[7px] h-[7px] rounded-full ai-dot-wave ${dot.color}`}
         />
       ))}
     </span>
@@ -449,9 +523,21 @@ export function AiChatCard() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
+  const feedScrollbarWidth = useScrollbarWidth(feedRef);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
 
   const scrollToBottom = useCallback(() => {
     if (feedRef.current) {
@@ -515,6 +601,12 @@ export function AiChatCard() {
         saveGuestStore(store);
       }
 
+      const controller = new AbortController();
+      abortRef.current = controller;
+      let accumulated = "";
+      let receivedDone = false;
+      let hadTool = false;
+
       setStreaming(true);
       setStreamingText("");
       setActiveToolLabel(null);
@@ -523,6 +615,7 @@ export function AiChatCard() {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             message: text,
             locale,
@@ -555,7 +648,6 @@ export function AiChatCard() {
 
         const decoder = new TextDecoder();
         let buffer = "";
-        let accumulated = "";
 
         while (true) {
           const { value, done } = await reader.read();
@@ -588,6 +680,7 @@ export function AiChatCard() {
                 };
               };
               if (evt.type === "tool") {
+                hadTool = true;
                 setActiveToolLabel(
                   evt.label || (evt.name ? evt.name : t.chat.thinking)
                 );
@@ -596,6 +689,7 @@ export function AiChatCard() {
                 accumulated += evt.content;
                 setStreamingText(accumulated);
               } else if (evt.type === "done" && evt.message) {
+                receivedDone = true;
                 const finalMsg: ChatMessage =
                   authMode === "guest"
                     ? { ...evt.message, context_epoch: contextEpoch }
@@ -646,8 +740,53 @@ export function AiChatCard() {
           }
         }
       } catch {
-        setErrorMsg(t.chat.connectionError);
+        if (controller.signal.aborted) {
+          const partial = accumulated.trim();
+          if (!receivedDone && partial) {
+            const partialMsg: ChatMessage = {
+              id: `local-stopped-${Date.now()}`,
+              role: "assistant",
+              content: partial,
+              context_epoch: contextEpoch,
+              created_at: new Date().toISOString(),
+            };
+            setMessages((prev) => {
+              const updated = [...prev, partialMsg];
+              if (authMode === "guest") {
+                const store = loadGuestStore();
+                store.chatMessages = updated;
+                saveGuestStore(store);
+              }
+              return updated;
+            });
+          }
+          if (hadTool && authMode === "owner") {
+            // Allow the in-flight tool on the server to finish its DB write, then sync UI.
+            setTimeout(() => {
+              refreshTasks().catch(() => {});
+              refreshYoutube().catch(() => {});
+              bumpNoteRefresh();
+              fetch("/api/chat")
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => {
+                  if (d?.mode === "owner") {
+                    setMemoryCount(d.memoryCount ?? 0);
+                    setOwnerStats({
+                      done: d.todayDone ?? 0,
+                      total: d.todayTotal ?? 0,
+                    });
+                  }
+                })
+                .catch(() => {});
+            }, 400);
+          }
+        } else {
+          setErrorMsg(t.chat.connectionError);
+        }
       } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
         setStreaming(false);
         setStreamingText("");
         setActiveToolLabel(null);
@@ -740,7 +879,7 @@ export function AiChatCard() {
       {/* Compact Top Info Strip */}
       <header className="flex items-center justify-between gap-2 pb-2.5 border-b border-dark-outline-variant">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-dark-primary/25 via-indigo-500/20 to-violet-500/20 border border-dark-primary/40 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-dark-primary/25 via-dark-secondary/15 to-dark-tertiary/15 border border-dark-primary/40 flex items-center justify-center shrink-0">
             <Bot className="w-4 h-4 text-dark-primary" />
           </div>
           <div className="flex flex-col min-w-0">
@@ -793,11 +932,19 @@ export function AiChatCard() {
       {/* Single Continuous Chat Feed */}
       <div
         ref={feedRef}
-        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pr-1 -mr-4 pb-0.5"
+        style={
+          feedScrollbarWidth > 0
+            ? {
+                marginRight: `-${feedScrollbarWidth + 6}px`,
+                paddingRight: "6px",
+              }
+            : undefined
+        }
+        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pb-0.5"
       >
         {messages.length === 0 && !streaming && (
           <div className="my-auto text-center px-3 py-6 flex flex-col items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-dark-primary/20 via-violet-500/20 to-emerald-400/15 border border-dark-primary/35 flex items-center justify-center shadow-[0_0_20px_rgba(79,139,255,0.18)]">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-dark-primary/20 via-dark-secondary/15 to-dark-tertiary/15 border border-dark-primary/35 flex items-center justify-center shadow-[0_0_20px_rgb(var(--fc-primary)/0.18)]">
               <Sparkles className="w-5 h-5 text-dark-primary" />
             </div>
             <div>
@@ -974,14 +1121,26 @@ export function AiChatCard() {
             placeholder={t.chat.inputPlaceholder}
             className="flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-5 text-dark-on-surface placeholder:text-dark-outline focus:outline-none custom-scroll"
           />
-          <button
-            type="submit"
-            disabled={streaming || !input.trim()}
-            aria-label={t.chat.sendAria}
-            className="w-8 h-8 rounded btn-primary flex items-center justify-center disabled:opacity-40 disabled:shadow-none transition-colors shrink-0"
-          >
-            <ArrowUp className="w-4 h-4" />
-          </button>
+          {streaming ? (
+            <button
+              type="button"
+              onClick={handleStop}
+              title={t.chat.stopAria}
+              aria-label={t.chat.stopAria}
+              className="w-8 h-8 rounded btn-primary flex items-center justify-center transition-colors shrink-0"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              aria-label={t.chat.sendAria}
+              className="w-8 h-8 rounded btn-primary flex items-center justify-center disabled:opacity-40 disabled:shadow-none transition-colors shrink-0"
+            >
+              <ArrowUp className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </form>
     </section>

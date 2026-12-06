@@ -47,7 +47,7 @@ export const enMessages: Messages = {
     deleteAria: "Delete task",
   },
   calendar: {
-    weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     prevMonthAria: "Previous month",
     nextMonthAria: "Next month",
     monthHeader: (month, year) => `MONTH ${String(month).padStart(2, "0")} • ${year}`,
@@ -79,6 +79,10 @@ export const enMessages: Messages = {
     titlePlaceholder: "Label (optional)...",
     invalidLink: "Invalid YouTube link.",
     deleteTrackAria: "Delete track",
+    modeOnce: "Play once",
+    modeRepeatOne: "Repeat track",
+    modeLoopList: "Loop playlist",
+    modeShuffle: "Shuffle loop",
   },
   pomodoro: {
     title: "POMODORO",
@@ -127,6 +131,7 @@ export const enMessages: Messages = {
     closeErrorAria: "Dismiss error",
     inputPlaceholder: "Message AI assistant...",
     sendAria: "Send message",
+    stopAria: "Stop response",
     guestQuotaError: "Guest daily limit reached.",
     connectionError: "Connection error to server.",
   },
