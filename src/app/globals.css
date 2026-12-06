@@ -312,3 +312,45 @@ html.light .fc-orb-center {
     animation: none;
   }
 }
+
+/* Top-left to bottom-right diagonal entrance for bento cards */
+@keyframes bento-enter-diagonal {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, -14px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.bento-stagger .bento-card {
+  animation: bento-enter-diagonal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mobile / tablet stacked order (top to bottom) */
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(1) { animation-delay: 0ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(2) { animation-delay: 55ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(3) { animation-delay: 110ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(4) { animation-delay: 165ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(5) { animation-delay: 220ms; }
+.bento-stagger > div:last-child section.bento-card:nth-of-type(1) { animation-delay: 275ms; }
+.bento-stagger > div:last-child section.bento-card:nth-of-type(2) { animation-delay: 330ms; }
+
+/* Desktop 2D bento grid: diagonal wave from top-left to bottom-right */
+@media (min-width: 1024px) {
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(1) { animation-delay: 0ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(2) { animation-delay: 65ms; }
+  .bento-stagger > div:last-child section.bento-card:nth-of-type(1) { animation-delay: 115ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(3) { animation-delay: 130ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(4) { animation-delay: 150ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(5) { animation-delay: 215ms; }
+  .bento-stagger > div:last-child section.bento-card:nth-of-type(2) { animation-delay: 255ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-stagger .bento-card {
+    animation: none;
+  }
+}
