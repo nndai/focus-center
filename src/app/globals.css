@@ -218,14 +218,14 @@ button:not(:disabled):active {
 
 @keyframes ai-dot-wave {
   0%,
-  60%,
+  65%,
   100% {
-    transform: translateY(0);
-    opacity: 0.45;
+    transform: translateY(0) scale(0.85);
+    opacity: 0.55;
   }
 
   30% {
-    transform: translateY(-4px);
+    transform: translateY(-4px) scale(1.18);
     opacity: 1;
   }
 }
@@ -236,26 +236,26 @@ button:not(:disabled):active {
   }
 
   100% {
-    background-position: -200% 0;
+    background-position: 0% 0;
   }
 }
 
 .ai-dot-wave {
-  animation: ai-dot-wave 1.1s ease-in-out infinite;
+  animation: ai-dot-wave 1.05s ease-in-out infinite;
 }
 
 .ai-shimmer-text {
   background: linear-gradient(
     90deg,
-    var(--fc-shimmer-base) 0%,
-    var(--fc-shimmer-peak) 35%,
-    var(--fc-shimmer-accent) 50%,
-    var(--fc-shimmer-peak) 65%,
-    var(--fc-shimmer-base) 100%
+    rgb(var(--fc-primary)) 0%,
+    rgb(var(--fc-tertiary)) 28%,
+    var(--fc-shimmer-peak) 50%,
+    rgb(var(--fc-success)) 72%,
+    rgb(var(--fc-primary)) 100%
   );
-  background-size: 200% auto;
+  background-size: 200% 100%;
   color: transparent;
   -webkit-background-clip: text;
   background-clip: text;
-  animation: ai-shimmer 2.4s linear infinite;
+  animation: ai-shimmer 1.9s linear infinite;
 }

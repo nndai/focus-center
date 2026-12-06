@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Bot,
   Check,
+  Copy,
   ListChecks,
   RotateCcw,
   ServerOff,
@@ -174,6 +175,76 @@ function parseTableAlign(cell: string): "left" | "center" | "right" {
   return "left";
 }
 
+function MarkdownCodeBlock({
+  lang,
+  code,
+}: {
+  lang: string;
+  code: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  async function handleCopy() {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = code;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopied(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }
+
+  return (
+    <div className="rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden my-0.5">
+      <div className="px-2.5 py-1 border-b border-dark-outline-variant flex items-center justify-between gap-2 bg-dark-surface-container/40">
+        <span className="font-mono text-[10px] uppercase text-dark-outline truncate">
+          {lang || "code"}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          title={copied ? "Copied" : "Copy code"}
+          aria-label={copied ? "Copied" : "Copy code"}
+          className={`w-6 h-6 rounded flex items-center justify-center transition-all duration-200 shrink-0 active:scale-90 ${
+            copied
+              ? "text-success"
+              : "text-dark-outline hover:text-dark-primary hover:bg-dark-surface-container/70"
+          }`}
+        >
+          {copied ? (
+            <Check className="w-3.5 h-3.5" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" />
+          )}
+        </button>
+      </div>
+      <pre className="p-2.5 overflow-x-auto custom-scroll font-mono text-[11px] leading-relaxed text-dark-on-surface">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 function SimpleMarkdown({ content }: { content: string }) {
   const lines = content.split("\n");
   const blocks: React.ReactNode[] = [];
@@ -195,19 +266,11 @@ function SimpleMarkdown({ content }: { content: string }) {
       }
       if (i < lines.length) i++;
       blocks.push(
-        <div
+        <MarkdownCodeBlock
           key={`code-${startIdx}`}
-          className="rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden my-0.5"
-        >
-          {lang && (
-            <div className="px-2.5 py-1 border-b border-dark-outline-variant font-mono text-[10px] uppercase text-dark-outline">
-              {lang}
-            </div>
-          )}
-          <pre className="p-2.5 overflow-x-auto custom-scroll font-mono text-[11px] leading-relaxed text-dark-on-surface">
-            <code>{codeLines.join("\n")}</code>
-          </pre>
-        </div>
+          lang={lang}
+          code={codeLines.join("\n")}
+        />
       );
       continue;
     }
@@ -387,19 +450,28 @@ function SimpleMarkdown({ content }: { content: string }) {
 }
 
 const THINKING_DOTS = [
-  { color: "bg-dark-primary", delay: "0ms" },
-  { color: "bg-dark-secondary", delay: "160ms" },
-  { color: "bg-dark-tertiary", delay: "320ms" },
+  {
+    color: "bg-dark-tertiary shadow-[0_0_8px_rgb(var(--fc-tertiary)/0.85)]",
+    delay: "0ms",
+  },
+  {
+    color: "bg-dark-primary shadow-[0_0_8px_rgb(var(--fc-primary)/0.85)]",
+    delay: "150ms",
+  },
+  {
+    color: "bg-success shadow-[0_0_8px_rgb(var(--fc-success)/0.8)]",
+    delay: "300ms",
+  },
 ];
 
 function AiThinkingDots() {
   return (
-    <span className="inline-flex items-center gap-1" aria-hidden="true">
+    <span className="inline-flex items-center gap-1.5" aria-hidden="true">
       {THINKING_DOTS.map((dot, idx) => (
         <span
           key={idx}
           style={{ animationDelay: dot.delay }}
-          className={`w-1.5 h-1.5 rounded-full ai-dot-wave ${dot.color}`}
+          className={`w-[7px] h-[7px] rounded-full ai-dot-wave ${dot.color}`}
         />
       ))}
     </span>

@@ -486,22 +486,87 @@ export async function POST(request: Request) {
 
           let totalToolCalls = 0;
 
-          // Tool-calling loop (non-streamed intermediate rounds, up to 6 rounds & 10 total tool calls)
+          // Tool-calling loop with real SSE streaming (up to 6 rounds & 10 total tool calls)
           for (let round = 0; round < 6; round++) {
-            const resp = await client.chat.completions.create({
+            const completion = await client.chat.completions.create({
               model: config.ai.model,
               max_tokens: config.limits.ownerMaxOutputTokens,
               messages,
               tools: AI_DB_TOOLS,
               tool_choice: "auto",
+              stream: true,
             });
 
-            const choice = resp.choices[0]?.message;
-            if (!choice) break;
+            let roundContent = "";
+            let emittedSeparator = false;
+            const toolCallMap = new Map<
+              number,
+              { id: string; name: string; arguments: string }
+            >();
+            let lastToolIdx = -1;
 
-            if (choice.tool_calls && choice.tool_calls.length > 0) {
-              messages.push(choice);
-              for (const tc of choice.tool_calls) {
+            for await (const chunk of completion) {
+              const delta = chunk.choices[0]?.delta;
+              if (!delta) continue;
+
+              if (delta.content) {
+                if (finalReply && !emittedSeparator) {
+                  emittedSeparator = true;
+                  finalReply += "\n\n";
+                  controller.enqueue(
+                    sseEncode({ type: "delta", content: "\n\n" })
+                  );
+                }
+                roundContent += delta.content;
+                finalReply += delta.content;
+                controller.enqueue(
+                  sseEncode({ type: "delta", content: delta.content })
+                );
+              }
+
+              if (Array.isArray(delta.tool_calls)) {
+                for (const tc of delta.tool_calls) {
+                  const idx =
+                    typeof tc.index === "number"
+                      ? tc.index
+                      : tc.id
+                        ? toolCallMap.size
+                        : Math.max(0, lastToolIdx);
+                  lastToolIdx = idx;
+                  const existing = toolCallMap.get(idx) ?? {
+                    id: "",
+                    name: "",
+                    arguments: "",
+                  };
+                  if (tc.id) existing.id = tc.id;
+                  if (tc.function?.name) existing.name += tc.function.name;
+                  if (tc.function?.arguments) {
+                    existing.arguments += tc.function.arguments;
+                  }
+                  toolCallMap.set(idx, existing);
+                }
+              }
+            }
+
+            const toolCalls = Array.from(toolCallMap.entries())
+              .sort((a, b) => a[0] - b[0])
+              .map(([idx, tc]) => ({
+                id: tc.id || `call_${round}_${idx}`,
+                type: "function" as const,
+                function: {
+                  name: tc.name,
+                  arguments: tc.arguments || "{}",
+                },
+              }))
+              .filter((tc) => tc.function.name);
+
+            if (toolCalls.length > 0) {
+              messages.push({
+                role: "assistant",
+                content: roundContent || null,
+                tool_calls: toolCalls,
+              });
+              for (const tc of toolCalls) {
                 if (totalToolCalls >= MAX_TOOL_CALLS_PER_TURN) {
                   messages.push({
                     role: "tool",
@@ -539,22 +604,14 @@ export async function POST(request: Request) {
               continue;
             }
 
-            finalReply = choice.content?.trim() || "Mình đã xử lý xong cho bạn rồi nhé!";
             break;
           }
 
+          finalReply = finalReply.trim();
           if (!finalReply) {
             finalReply = "Mình đã cập nhật dữ liệu xong cho bạn rồi nhé!";
-          }
-
-          // Stream finalReply smoothly in small chunks
-          const chunkSize = 24;
-          for (let i = 0; i < finalReply.length; i += chunkSize) {
             controller.enqueue(
-              sseEncode({
-                type: "delta",
-                content: finalReply.slice(i, i + chunkSize),
-              })
+              sseEncode({ type: "delta", content: finalReply })
             );
           }
           logger.info("chat", "owner_chat_done", {
