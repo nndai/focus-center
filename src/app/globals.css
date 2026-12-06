@@ -349,8 +349,23 @@ html.light .fc-orb-center {
   .bento-stagger > div:last-child section.bento-card:nth-of-type(2) { animation-delay: 255ms; }
 }
 
+@keyframes progress-grow-y {
+  0% {
+    transform: scaleY(0);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+.progress-bar-grow-y {
+  transform-origin: bottom;
+  animation: progress-grow-y 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bento-stagger .bento-card {
+  .bento-stagger .bento-card,
+  .progress-bar-grow-y {
     animation: none;
   }
 }
