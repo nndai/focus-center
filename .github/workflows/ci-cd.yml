@@ -270,14 +270,42 @@ jobs:
           TAG: ${{ needs.ci-build.outputs.tag }}
         run: |
           set -euo pipefail
+          echo "short_sha=${GITHUB_SHA:0:7}" >> "${GITHUB_OUTPUT}"
+
           # Never silently overwrite an already-published release in place.
-          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" >/dev/null 2>&1; then
-            echo "ERROR: published release '${TAG}' already exists; run workflow_dispatch for a new build instead." >&2
+          TAG_CHECKED=0
+          for attempt in 1 2 3 4 5; do
+            TAG_OUT="$(gh api -i "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" 2>&1 || true)"
+            if printf '%s\n' "${TAG_OUT}" | sed -n '1p' | grep -Eq 'HTTP/[0-9.]+ 200'; then
+              echo "ERROR: published release '${TAG}' already exists; run workflow_dispatch for a new build instead." >&2
+              exit 1
+            fi
+            if printf '%s\n' "${TAG_OUT}" | grep -Eq 'HTTP/[0-9.]+ 404|HTTP 404'; then
+              TAG_CHECKED=1
+              break
+            fi
+            echo "Tag check attempt ${attempt} failed; retrying in $((attempt * 3))s..." >&2
+            sleep $((attempt * 3))
+          done
+          if [ "${TAG_CHECKED}" -ne 1 ]; then
+            echo "ERROR: could not verify tag '${TAG}' against GitHub API." >&2
             exit 1
           fi
+
           # Only mark as latest if this commit is still the tip of main
           # (prevents a re-run of an older workflow from hijacking releases/latest).
-          MAIN_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)"
+          MAIN_SHA=""
+          for attempt in 1 2 3 4 5; do
+            if MAIN_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha 2>/dev/null)" && [ -n "${MAIN_SHA}" ]; then
+              break
+            fi
+            echo "Fetching main SHA attempt ${attempt} failed; retrying in $((attempt * 3))s..." >&2
+            sleep $((attempt * 3))
+          done
+          if [ -z "${MAIN_SHA}" ]; then
+            echo "ERROR: could not resolve heads/main SHA from GitHub API." >&2
+            exit 1
+          fi
           if [ "${MAIN_SHA}" = "${GITHUB_SHA}" ]; then
             echo "make_latest=true" >> "${GITHUB_OUTPUT}"
           else
@@ -293,7 +321,7 @@ jobs:
         with:
           tag_name: ${{ needs.ci-build.outputs.tag }}
           name: "Focus Center ${{ needs.ci-build.outputs.built }} (build ${{ needs.ci-build.outputs.build }})"
-          body: "Built from commit `${{ github.sha }}` on `main`."
+          body: "Built from commit [`${{ steps.guard.outputs.short_sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}) on `main`."
           target_commitish: ${{ github.sha }}
           draft: true
           files: |
@@ -315,8 +343,20 @@ jobs:
               exit 1
               ;;
           esac
-          gh api --method PATCH \
-            "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
-            -F draft=false \
-            -f make_latest="${MAKE_LATEST}" >/dev/null
+          PUBLISHED=0
+          for attempt in 1 2 3 4 5; do
+            if gh api --method PATCH \
+              "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
+              -F draft=false \
+              -f make_latest="${MAKE_LATEST}" >/dev/null; then
+              PUBLISHED=1
+              break
+            fi
+            echo "Publish attempt ${attempt} failed; retrying in $((attempt * 3))s..." >&2
+            sleep $((attempt * 3))
+          done
+          if [ "${PUBLISHED}" -ne 1 ]; then
+            echo "ERROR: failed to publish release id=${RELEASE_ID} after 5 attempts." >&2
+            exit 1
+          fi
           echo "Published release id=${RELEASE_ID} (make_latest=${MAKE_LATEST})."
