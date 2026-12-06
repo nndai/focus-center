@@ -153,9 +153,25 @@ APP_DIR_ESCAPED="'$(printf '%s' "${APP_DIR}" | sed "s/'/'\\\\''/g")'"
   printf 'APP_DIR=%s\n' "${APP_DIR_ESCAPED}"
   cat <<'EOF'
 export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+export TMPDIR="${TMPDIR:-${PREFIX}/tmp}"
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-${PREFIX}/lib}"
 export PATH="${PREFIX}/bin:${PATH}"
+if [ -z "${LD_PRELOAD:-}" ] && [ -r "${PREFIX}/lib/libtermux-exec.so" ]; then
+  export LD_PRELOAD="${PREFIX}/lib/libtermux-exec.so"
+fi
+
+# Termux:Boot runs sh without termux-exec preloaded in the parent shell, so
+# `#!/usr/bin/env node` inside `pm2` fails with "pm2: not found".
+run_pm2() {
+  if command -v node >/dev/null 2>&1 && [ -f "${PREFIX}/bin/pm2" ]; then
+    node "${PREFIX}/bin/pm2" "$@"
+  else
+    pm2 "$@"
+  fi
+}
+
 termux-wake-lock 2>/dev/null || true
-sleep 10
+sleep 20
 
 cd "${APP_DIR}" || exit 0
 
@@ -201,9 +217,9 @@ esac
 if [ -d current ]; then
   # Start from ecosystem.config.cjs with --update-env instead of `pm2 resurrect`:
   # .env changes apply on every boot and other projects on the daemon are untouched.
-  pm2 startOrReload ecosystem.config.cjs --only "${APP_NAME}" --update-env
+  run_pm2 startOrReload ecosystem.config.cjs --only "${APP_NAME}" --update-env
   if [ -n "${TUNNEL_TOKEN}" ]; then
-    pm2 startOrReload ecosystem.config.cjs --only "${TUNNEL_NAME}" --update-env
+    run_pm2 startOrReload ecosystem.config.cjs --only "${TUNNEL_NAME}" --update-env
   fi
 
   # Wait briefly for the app to listen before launching the updater, so the
@@ -217,8 +233,8 @@ if [ -d current ]; then
     _i=$((_i + 1))
   done
 
-  pm2 startOrReload ecosystem.config.cjs --only "${UPDATER_NAME}" --update-env
-  (umask 077 && pm2 save >/dev/null 2>&1) || true
+  run_pm2 startOrReload ecosystem.config.cjs --only "${UPDATER_NAME}" --update-env
+  (umask 077 && run_pm2 save >/dev/null 2>&1) || true
   chmod 600 "${HOME}/.pm2/dump.pm2" 2>/dev/null || true
 fi
 EOF

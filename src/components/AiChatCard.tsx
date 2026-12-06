@@ -497,6 +497,7 @@ function parseProviderError(content: string): { isError: boolean; detail: string
  */
 export function AiChatCard() {
   const {
+    ready,
     authMode,
     todayDate,
     tasksForSelectedDate,
@@ -507,6 +508,7 @@ export function AiChatCard() {
     refreshYoutube,
     triggerYoutubePlay,
     bumpNoteRefresh,
+    bootstrapChat,
   } = useFocus();
   const { locale, t } = useI18n();
 
@@ -523,6 +525,7 @@ export function AiChatCard() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const consumedBootstrapChatRef = useRef<typeof bootstrapChat>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
@@ -546,7 +549,34 @@ export function AiChatCard() {
   }, []);
 
   const loadChatState = useCallback(async () => {
+    if (!ready) return;
     setErrorMsg(null);
+    if (
+      bootstrapChat &&
+      consumedBootstrapChatRef.current !== bootstrapChat
+    ) {
+      consumedBootstrapChatRef.current = bootstrapChat;
+      if (authMode === "owner") {
+        setMessages(bootstrapChat.messages ?? []);
+        setContextEpoch(bootstrapChat.contextEpoch ?? 1);
+        setMemoryCount(bootstrapChat.memoryCount ?? 0);
+        setOwnerStats({
+          done: bootstrapChat.todayDone ?? 0,
+          total: bootstrapChat.todayTotal ?? 0,
+        });
+        return;
+      } else {
+        const store = loadGuestStore();
+        const guestMsgs = store.chatMessages ?? [];
+        setMessages(guestMsgs);
+        const lastEpoch =
+          guestMsgs.length > 0 ? guestMsgs[guestMsgs.length - 1].context_epoch : 1;
+        setContextEpoch(lastEpoch || 1);
+        setGuestRemaining(bootstrapChat.remainingMessages ?? 5);
+        return;
+      }
+    }
+
     if (authMode === "owner") {
       const res = await fetch("/api/chat");
       if (res.ok) {
@@ -569,7 +599,7 @@ export function AiChatCard() {
         setGuestRemaining(d.remainingMessages ?? 5);
       }
     }
-  }, [authMode]);
+  }, [authMode, bootstrapChat, ready]);
 
   useEffect(() => {
     loadChatState();

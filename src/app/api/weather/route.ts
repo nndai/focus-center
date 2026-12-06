@@ -2,30 +2,14 @@ import { NextResponse } from "next/server";
 import { withApiLog } from "@/lib/api-log";
 import { getVnTimeParts } from "@/lib/date";
 import { getAppConfig } from "@/lib/settings";
+import {
+  getCachedWeatherSnapshot,
+  setCachedWeather,
+  type WeatherPayload,
+} from "@/lib/weather-cache";
 
 export const dynamic = "force-dynamic";
-
-export interface WeatherPayload {
-  city: string;
-  current: {
-    temp: number;
-    humidity: number;
-    windSpeed: number;
-    weatherCode: number;
-  };
-  hourly: Array<{
-    hourLabel: string;
-    temp: number;
-    weatherCode: number;
-  }>;
-  cachedAt: string;
-}
-
-const CACHE_TTL_MS = 20 * 60 * 1000;
-const weatherCache = new Map<
-  string,
-  { expiresAt: number; payload: WeatherPayload }
->();
+export type { WeatherPayload };
 
 function buildFallbackWeather(city: string): WeatherPayload {
   const { hour } = getVnTimeParts();
@@ -54,10 +38,9 @@ export async function GET(request: Request) {
   return withApiLog("weather", request, async () => {
   const config = await getAppConfig();
   const { city, lat, lon } = config.weather;
-  const cacheKey = `${lat.toFixed(3)},${lon.toFixed(3)},${city}`;
-  const cached = weatherCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) {
-    return NextResponse.json(cached.payload);
+  const cached = getCachedWeatherSnapshot(city, lat, lon);
+  if (cached.data && !cached.stale) {
+    return NextResponse.json(cached.data);
   }
 
   try {
@@ -119,10 +102,7 @@ export async function GET(request: Request) {
       cachedAt: new Date().toISOString(),
     };
 
-    weatherCache.set(cacheKey, {
-      expiresAt: Date.now() + CACHE_TTL_MS,
-      payload,
-    });
+    setCachedWeather(city, lat, lon, payload);
 
     return NextResponse.json(payload);
   } catch {

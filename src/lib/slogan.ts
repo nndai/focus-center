@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { addDays } from "@/lib/date";
 import { logger } from "@/lib/logger";
 import { getAppConfig, getSetting, setSetting } from "@/lib/settings";
 
@@ -61,6 +62,52 @@ export function getFallbackSlogan(dateStr: string): DailySlogan {
     vi: picked.vi,
     source: "fallback",
   };
+}
+
+/**
+ * Fast DB-only snapshot of the daily slogan (never calls external AI).
+ * Returns today's cached slogan (`stale: false`), or yesterday's cached slogan
+ * (`stale: true`) so the UI can display immediately and revalidate in the background.
+ */
+export async function getCachedDailySloganSnapshot(
+  dateStr: string
+): Promise<{ data: DailySlogan | null; stale: boolean }> {
+  const todayCached = await getSetting<{
+    en?: string;
+    vi?: string;
+    source?: string;
+  } | null>(`daily_slogan_${dateStr}`, null);
+  if (todayCached?.en && todayCached?.vi) {
+    return {
+      data: {
+        date: dateStr,
+        en: todayCached.en,
+        vi: todayCached.vi,
+        source: todayCached.source === "ai" ? "ai" : "fallback",
+      },
+      stale: false,
+    };
+  }
+
+  const yesterday = addDays(dateStr, -1);
+  const yesterdayCached = await getSetting<{
+    en?: string;
+    vi?: string;
+    source?: string;
+  } | null>(`daily_slogan_${yesterday}`, null);
+  if (yesterdayCached?.en && yesterdayCached?.vi) {
+    return {
+      data: {
+        date: yesterday,
+        en: yesterdayCached.en,
+        vi: yesterdayCached.vi,
+        source: yesterdayCached.source === "ai" ? "ai" : "fallback",
+      },
+      stale: true,
+    };
+  }
+
+  return { data: null, stale: true };
 }
 
 /**

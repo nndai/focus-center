@@ -200,7 +200,7 @@ export function ReviewModal() {
                 )}
               </div>
               <div className="flex items-end gap-1 h-20 pt-2">
-                {report.dailyBreakdown.map((d) => (
+                {report.dailyBreakdown.map((d, idx) => (
                   <div
                     key={d.date}
                     title={`${d.date}: ${d.done}/${d.total} (${d.rate}%)`}
@@ -208,9 +208,10 @@ export function ReviewModal() {
                   >
                     <div className="w-full bg-dark-surface-container-highest rounded-sm h-14 flex items-end overflow-hidden">
                       <div
-                        className="w-full bg-gradient-to-t from-dark-primary to-success rounded-sm transition-all"
+                        className="w-full bg-gradient-to-t from-dark-primary to-success rounded-sm transition-[height] duration-500 ease-out progress-bar-grow-y"
                         style={{
                           height: `${d.total > 0 ? Math.max(12, d.rate) : 0}%`,
+                          animationDelay: `${Math.min(idx * 25, 350)}ms`,
                         }}
                       />
                     </div>

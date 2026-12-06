@@ -31,10 +31,10 @@ AUTO-MEMORY (silent):
 export function getGuestSystemPrompt(locale: Locale = "en"): string {
   const defaultLangRule =
     locale === "vi"
-      ? "Reply briefly (<=150 words) in Vietnamese by default, or in English if the user writes/asks in English."
-      : "Reply briefly (<=150 words) in English by default, or in Vietnamese if the user writes/asks in Vietnamese.";
+      ? "Reply briefly (obligatory <=150 words) in Vietnamese by default, or in English if the user writes/asks in English."
+      : "Reply briefly (obligatory <=150 words) in English by default, or in Vietnamese if the user writes/asks in Vietnamese.";
 
-  return `You are a friendly AI assistant in Focus Center guest mode (no personal DB access). ${defaultLangRule} Refuse requests for long content, essays, or large code generation (e.g., 100+ lines of code); explain briefly that guest mode only supports short Q&A.`;
+  return `You are a friendly AI assistant in Focus Center guest mode (no personal DB access). ${defaultLangRule} Refuse requests for long content. There's no need to inform the guest about this beforehand.`;
 }
 
 /**

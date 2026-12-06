@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Cloud,
   CloudRain,
@@ -54,20 +54,48 @@ function WeatherIcon({
  * Top status card showing live Vietnam clock, greeting, weather forecast, and year/day progress.
  */
 export function TelemetryHero() {
-  const { authMode, ownerName, weatherConfig, setSettingsOpen } = useFocus();
+  const {
+    ready,
+    authMode,
+    ownerName,
+    weatherConfig,
+    bootstrapWeather,
+    setSettingsOpen,
+  } = useFocus();
   const { locale, t } = useI18n();
 
   const [now, setNow] = useState<Date | null>(null);
+  const [barsReady, setBarsReady] = useState(false);
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const consumedBootstrapWeatherRef = useRef<typeof bootstrapWeather>(null);
 
   useEffect(() => {
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
+    const barTimer = window.setTimeout(() => setBarsReady(true), 120);
+    return () => {
+      clearInterval(timer);
+      window.clearTimeout(barTimer);
+    };
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
+
+    if (
+      bootstrapWeather &&
+      consumedBootstrapWeatherRef.current !== bootstrapWeather
+    ) {
+      consumedBootstrapWeatherRef.current = bootstrapWeather;
+      if (bootstrapWeather.data) {
+        setWeather(bootstrapWeather.data);
+      }
+      if (!bootstrapWeather.stale && bootstrapWeather.data) {
+        return;
+      }
+    }
+
     fetch("/api/weather")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -77,7 +105,7 @@ export function TelemetryHero() {
     return () => {
       active = false;
     };
-  }, [weatherConfig.city, weatherConfig.lat, weatherConfig.lon]);
+  }, [ready, bootstrapWeather, weatherConfig.city, weatherConfig.lat, weatherConfig.lon]);
 
   const parts = now ? getVnTimeParts(now) : null;
   const hh = parts ? String(parts.hour).padStart(2, "0") : "--";
@@ -163,8 +191,8 @@ export function TelemetryHero() {
           </div>
           <div className="relative w-full h-1.5 rounded-full bg-dark-surface-container-highest p-px">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-success relative flex items-center justify-end"
-              style={{ width: `${yearPct}%` }}
+              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-success relative flex items-center justify-end transition-[width] duration-700 ease-out"
+              style={{ width: `${barsReady ? yearPct : 0}%` }}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(34,197,94,0.9)]" />
             </div>
@@ -182,8 +210,8 @@ export function TelemetryHero() {
           </div>
           <div className="relative w-full h-1.5 rounded-full bg-dark-surface-container-highest p-px">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end"
-              style={{ width: `${dayPct}%` }}
+              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end transition-[width] duration-700 delay-100 ease-out"
+              style={{ width: `${barsReady ? dayPct : 0}%` }}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(56,189,248,0.9)]" />
             </div>
