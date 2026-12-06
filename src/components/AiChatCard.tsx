@@ -17,6 +17,7 @@ import {
 import { useFocus } from "@/components/FocusProvider";
 import { loadGuestStore, saveGuestStore } from "@/lib/guest-store";
 import { useI18n } from "@/lib/i18n";
+import { useScrollbarWidth } from "@/lib/use-scrollbar-width";
 import type { ChatMessage } from "@/lib/types";
 
 const INLINE_COLOR_CLASSES: Record<string, string> = {
@@ -386,9 +387,9 @@ function SimpleMarkdown({ content }: { content: string }) {
 }
 
 const THINKING_DOTS = [
-  { color: "bg-sky-400", delay: "0ms" },
-  { color: "bg-indigo-400", delay: "160ms" },
-  { color: "bg-emerald-400", delay: "320ms" },
+  { color: "bg-dark-primary", delay: "0ms" },
+  { color: "bg-dark-secondary", delay: "160ms" },
+  { color: "bg-dark-tertiary", delay: "320ms" },
 ];
 
 function AiThinkingDots() {
@@ -451,6 +452,7 @@ export function AiChatCard() {
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
+  const feedScrollbarWidth = useScrollbarWidth(feedRef);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const scrollToBottom = useCallback(() => {
@@ -740,7 +742,7 @@ export function AiChatCard() {
       {/* Compact Top Info Strip */}
       <header className="flex items-center justify-between gap-2 pb-2.5 border-b border-dark-outline-variant">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-dark-primary/25 via-indigo-500/20 to-violet-500/20 border border-dark-primary/40 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-dark-primary/25 via-dark-secondary/15 to-dark-tertiary/15 border border-dark-primary/40 flex items-center justify-center shrink-0">
             <Bot className="w-4 h-4 text-dark-primary" />
           </div>
           <div className="flex flex-col min-w-0">
@@ -793,11 +795,19 @@ export function AiChatCard() {
       {/* Single Continuous Chat Feed */}
       <div
         ref={feedRef}
-        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pr-1 -mr-4 pb-0.5"
+        style={
+          feedScrollbarWidth > 0
+            ? {
+                marginRight: `-${feedScrollbarWidth + 6}px`,
+                paddingRight: "6px",
+              }
+            : undefined
+        }
+        className="flex-1 flex flex-col gap-2.5 overflow-y-auto custom-scroll pb-0.5"
       >
         {messages.length === 0 && !streaming && (
           <div className="my-auto text-center px-3 py-6 flex flex-col items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-dark-primary/20 via-violet-500/20 to-emerald-400/15 border border-dark-primary/35 flex items-center justify-center shadow-[0_0_20px_rgba(79,139,255,0.18)]">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-dark-primary/20 via-dark-secondary/15 to-dark-tertiary/15 border border-dark-primary/35 flex items-center justify-center shadow-[0_0_20px_rgb(var(--fc-primary)/0.18)]">
               <Sparkles className="w-5 h-5 text-dark-primary" />
             </div>
             <div>
