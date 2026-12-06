@@ -47,7 +47,7 @@ export const viMessages: Messages = {
     deleteAria: "Xóa nhiệm vụ",
   },
   calendar: {
-    weekdays: ["CN", "T2", "T3", "T4", "T5", "T6", "T7"],
+    weekdays: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
     prevMonthAria: "Tháng trước",
     nextMonthAria: "Tháng sau",
     monthHeader: (month, year) => `THÁNG ${String(month).padStart(2, "0")} • ${year}`,

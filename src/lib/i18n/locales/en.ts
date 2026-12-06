@@ -47,7 +47,7 @@ export const enMessages: Messages = {
     deleteAria: "Delete task",
   },
   calendar: {
-    weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     prevMonthAria: "Previous month",
     nextMonthAria: "Next month",
     monthHeader: (month, year) => `MONTH ${String(month).padStart(2, "0")} • ${year}`,

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useFocus } from "@/components/FocusProvider";
 import { useI18n } from "@/lib/i18n";
+import { useScrollbarWidth } from "@/lib/use-scrollbar-width";
 
 type PlayMode = "once" | "repeat_one" | "loop_list" | "shuffle";
 
@@ -73,6 +74,8 @@ export function YoutubePlayerCard() {
   const [error, setError] = useState<string | null>(null);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const playlistScrollRef = useRef<HTMLDivElement | null>(null);
+  const playlistScrollbarWidth = useScrollbarWidth(playlistScrollRef, modalOpen);
   const endedHandledRef = useRef<boolean>(false);
   const tracksRef = useRef(youtubeTracks);
   tracksRef.current = youtubeTracks;
@@ -363,10 +366,10 @@ export function YoutubePlayerCard() {
           }}
         >
           <div
-            className="w-full max-w-md rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-5 shadow-2xl flex flex-col gap-3 max-h-[85vh]"
+            className="w-full max-w-md rounded-lg bg-dark-surface-container-low border border-dark-outline-variant shadow-2xl flex flex-col max-h-[85vh] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="px-5 pt-4 pb-3 border-b border-dark-outline-variant flex items-center justify-between gap-2 shrink-0">
               <div>
                 <h2 className="font-headline text-base font-semibold text-dark-on-surface">
                   {t.youtube.modalTitle}
@@ -402,38 +405,48 @@ export function YoutubePlayerCard() {
             </div>
 
             {showAdd && (
-              <form
-                onSubmit={handleAdd}
-                className="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-col gap-2"
-              >
-                <input
-                  type="text"
-                  autoFocus
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder={t.youtube.urlPlaceholder}
-                  className="w-full rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
-                />
-                <div className="flex items-center gap-2">
+              <div className="px-5 pt-3 shrink-0">
+                <form
+                  onSubmit={handleAdd}
+                  className="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-col gap-2"
+                >
                   <input
                     type="text"
-                    value={titleInput}
-                    onChange={(e) => setTitleInput(e.target.value)}
-                    placeholder={t.youtube.titlePlaceholder}
-                    className="flex-1 min-w-0 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
+                    autoFocus
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                    placeholder={t.youtube.urlPlaceholder}
+                    className="w-full rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
                   />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded btn-primary text-xs shrink-0"
-                  >
-                    {t.common.save}
-                  </button>
-                </div>
-                {error && <p className="text-[11px] text-red-400">{error}</p>}
-              </form>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={titleInput}
+                      onChange={(e) => setTitleInput(e.target.value)}
+                      placeholder={t.youtube.titlePlaceholder}
+                      className="flex-1 min-w-0 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-2.5 py-1.5 text-xs text-dark-on-surface placeholder:text-dark-outline focus:border-dark-primary focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded btn-primary text-xs shrink-0"
+                    >
+                      {t.common.save}
+                    </button>
+                  </div>
+                  {error && <p className="text-[11px] text-red-400">{error}</p>}
+                </form>
+              </div>
             )}
 
-            <div className="flex flex-col gap-1.5 overflow-y-auto custom-scroll pr-0.5">
+            <div
+              ref={playlistScrollRef}
+              style={
+                playlistScrollbarWidth > 0
+                  ? { paddingRight: `calc(1.25rem - ${playlistScrollbarWidth}px)` }
+                  : undefined
+              }
+              className="flex-1 min-h-0 overflow-y-auto custom-scroll px-5 py-3 flex flex-col gap-1.5"
+            >
               {youtubeTracks.map((track) => {
                 const isActive = activeTrack?.id === track.id;
                 return (

@@ -105,7 +105,7 @@ export interface CalendarCell {
 }
 
 /**
- * Returns 42 cells (6 rows x 7 cols, Sun..Sat) for rendering a month grid.
+ * Returns 42 cells (6 rows x 7 cols, Mon..Sun) for rendering a month grid.
  */
 export function getMonthCalendarGrid(
   year: number,
@@ -113,8 +113,9 @@ export function getMonthCalendarGrid(
 ): CalendarCell[] {
   const firstDayUtc = new Date(Date.UTC(year, month - 1, 1));
   const startDow = firstDayUtc.getUTCDay(); // 0=Sun..6=Sat
+  const offsetFromMonday = (startDow + 6) % 7; // 0=Mon..6=Sun
   const firstMonthStr = `${year}-${String(month).padStart(2, "0")}-01`;
-  const gridStartStr = addDays(firstMonthStr, -startDow);
+  const gridStartStr = addDays(firstMonthStr, -offsetFromMonday);
 
   return Array.from({ length: 42 }, (_, idx) => {
     const dateStr = addDays(gridStartStr, idx);

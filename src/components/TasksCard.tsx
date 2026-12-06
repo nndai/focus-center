@@ -123,7 +123,7 @@ export function TasksCard() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayDate)}
-                className={`px-1.5 py-0.5 rounded font-mono text-[10px] border transition-colors ${
+                className={`h-5 px-1.5 inline-flex items-center justify-center rounded font-mono text-[10px] leading-none border transition-colors ${
                   isToday
                     ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
                     : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
