@@ -134,17 +134,24 @@ APP_PORT="$(env_get PORT "${APP_DIR}/.env")"; APP_PORT="${APP_PORT:-3000}"
 
 # Derive a safe per-project boot filename so multiple projects on one phone
 # do not overwrite each other's Termux:Boot hook. If ~/.termux/boot.d exists
-# (sequential boot orchestrator setup), install into boot.d/ instead of boot/.
+# (sequential boot orchestrator setup), install as <priority>-<name>.sh inside
+# boot.d/ and remove any legacy un-prefixed duplicate.
 BOOT_NAME="${APP_NAME}"
 if ! [[ "${BOOT_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   BOOT_NAME="focus-center"
 fi
+BOOT_PRIORITY="$(env_get BOOT_PRIORITY "${APP_DIR}/.env")"; BOOT_PRIORITY="${BOOT_PRIORITY:-10}"
+if ! [[ "${BOOT_PRIORITY}" =~ ^[0-9]{1,3}$ ]]; then
+  BOOT_PRIORITY="10"
+fi
 if [ -d "${HOME}/.termux/boot.d" ]; then
   BOOT_DIR="${HOME}/.termux/boot.d"
+  BOOT_SCRIPT="${BOOT_DIR}/${BOOT_PRIORITY}-${BOOT_NAME}.sh"
+  rm -f "${BOOT_DIR}/${BOOT_NAME}.sh" "${HOME}/.termux/boot/${BOOT_NAME}.sh"
 else
   BOOT_DIR="${HOME}/.termux/boot"
+  BOOT_SCRIPT="${BOOT_DIR}/${BOOT_NAME}.sh"
 fi
-BOOT_SCRIPT="${BOOT_DIR}/${BOOT_NAME}.sh"
 
 # ---------------------------------------------------------------------------
 # Autostart on boot (requires the Termux:Boot app)
@@ -176,8 +183,9 @@ run_pm2() {
   fi
 }
 
-termux-wake-lock 2>/dev/null || true
-if [ -z "${BOOT_SEQ:-}" ]; then
+if [ "${BOOT_SEQ:-0}" != "1" ]; then
+  exec >> "${HOME}/boot-seq.log" 2>&1
+  termux-wake-lock 2>/dev/null || true
   sleep 20
 fi
 
