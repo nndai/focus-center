@@ -138,7 +138,7 @@ export function DailyNoteCard() {
           className={`font-mono text-[11px] ${saveStatus === "saved"
               ? "text-success"
               : saveStatus === "error"
-                ? "text-red-400"
+                ? "text-red-600 dark:text-red-400"
                 : "text-dark-tertiary"
             }`}
         >

@@ -124,9 +124,9 @@ export function CalendarCard() {
               }}
               className={`relative h-9 rounded-md transition-colors flex items-center justify-center leading-none ${
                 isToday
-                  ? "bg-dark-primary text-dark-on-primary font-semibold shadow-[0_0_10px_rgba(79,139,255,0.45)]"
+                  ? "bg-dark-primary text-dark-on-primary font-semibold shadow-[0_0_10px_rgb(var(--fc-primary)/0.45)]"
                   : isSelected
-                  ? "bg-dark-surface-container-high border border-dark-primary text-dark-primary font-medium"
+                  ? "bg-dark-primary/15 border border-dark-primary/50 text-dark-primary font-medium"
                   : isInCurrentWeek
                   ? "bg-dark-surface-container/60 text-dark-on-surface hover:bg-dark-surface-container-high"
                   : cell.inCurrentMonth

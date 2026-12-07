@@ -1040,7 +1040,7 @@ export function AiChatCard() {
               )}
 
               {msg.role === "user" ? (
-                <div className="self-end max-w-[85%] rounded-lg bg-dark-surface-container-high border border-dark-primary/30 px-3 py-2">
+                <div className="self-end max-w-[85%] rounded-lg bg-dark-primary/12 border border-dark-primary/35 px-3 py-2">
                   <p className="text-[13px] text-dark-on-surface whitespace-pre-wrap break-words">
                     {msg.content}
                   </p>

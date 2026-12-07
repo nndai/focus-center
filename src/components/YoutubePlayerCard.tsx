@@ -433,7 +433,11 @@ export function YoutubePlayerCard() {
                       {t.common.save}
                     </button>
                   </div>
-                  {error && <p className="text-[11px] text-red-400">{error}</p>}
+                  {error && (
+                    <p className="text-[11px] text-red-600 dark:text-red-400">
+                      {error}
+                    </p>
+                  )}
                 </form>
               </div>
             )}
@@ -453,7 +457,7 @@ export function YoutubePlayerCard() {
                   <div
                     key={track.id}
                     className={`flex items-center justify-between gap-2 rounded px-3 py-2 border text-xs transition-colors ${isActive
-                        ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
+                        ? "bg-dark-primary/15 border-dark-primary/50 text-dark-primary"
                         : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface hover:border-dark-outline"
                       }`}
                   >
@@ -477,7 +481,7 @@ export function YoutubePlayerCard() {
                         type="button"
                         onClick={() => deleteYoutubeTrack(track.id)}
                         aria-label={t.youtube.deleteTrackAria}
-                        className="p-1 text-dark-outline hover:text-red-400 shrink-0"
+                        className="p-1 text-dark-outline hover:text-red-500 dark:hover:text-red-400 shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

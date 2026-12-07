@@ -341,7 +341,7 @@ export function TasksCard() {
                       type="button"
                       onClick={() => deleteTask(task.id)}
                       aria-label={t.tasks.deleteAria}
-                      className="p-1 rounded text-dark-outline hover:text-red-400 shrink-0"
+                      className="p-1 rounded text-dark-outline hover:text-red-500 dark:hover:text-red-400 shrink-0"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
