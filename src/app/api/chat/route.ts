@@ -538,6 +538,7 @@ export async function POST(request: Request) {
             );
 
             let roundContent = "";
+            const needsRoundSeparator = finalReply.length > 0;
             let emittedSeparator = false;
             const toolCallMap = new Map<
               number,
@@ -551,7 +552,7 @@ export async function POST(request: Request) {
               if (!delta) continue;
 
               if (delta.content) {
-                if (finalReply && !emittedSeparator) {
+                if (needsRoundSeparator && !emittedSeparator) {
                   emittedSeparator = true;
                   finalReply += "\n\n";
                   safeEnqueue(

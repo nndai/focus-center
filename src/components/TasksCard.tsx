@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  History,
   Loader2,
   Pencil,
   Plus,
@@ -50,6 +51,31 @@ export function TasksCard() {
   const [editTime, setEditTime] = useState("");
 
   const [showYesterdayList, setShowYesterdayList] = useState(false);
+  const yesterdayPopoverRef = useRef<HTMLDivElement | null>(null);
+  const yesterdayTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!showYesterdayList) return;
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        yesterdayPopoverRef.current?.contains(target) ||
+        yesterdayTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setShowYesterdayList(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowYesterdayList(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showYesterdayList]);
   const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
 
   async function handleToggle(task: Task) {
@@ -101,8 +127,8 @@ export function TasksCard() {
   }
 
   return (
-    <section className="bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col justify-between gap-2">
-      <div className="flex flex-col gap-2 min-h-0">
+    <section className="relative bento-card rounded-lg border border-dark-outline-variant p-4 flex flex-col gap-2">
+      <div className="flex-1 flex flex-col gap-2 min-h-0">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <h2 className="font-mono text-[11px] uppercase text-dark-outline">
@@ -142,55 +168,75 @@ export function TasksCard() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded btn-secondary text-xs transition-colors shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t.tasks.add}</span>
-          </button>
-        </header>
-
-        {/* Carry-over banner from yesterday */}
-        {isToday && yesterdayUnfinished.length > 0 && (
-          <div className="rounded bg-dark-surface-container border border-dark-outline-variant px-2.5 py-1.5 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isToday && yesterdayUnfinished.length > 0 && (
               <button
+                ref={yesterdayTriggerRef}
                 type="button"
                 onClick={() => setShowYesterdayList((v) => !v)}
-                className="text-[11px] text-dark-secondary hover:underline text-left"
+                title={t.tasks.yesterdayUnfinished(yesterdayUnfinished.length)}
+                aria-expanded={showYesterdayList}
+                className={`inline-flex items-center gap-1 h-[26px] px-2 rounded font-mono text-[11px] leading-none border transition-colors shrink-0 ${
+                  showYesterdayList
+                    ? "bg-dark-primary/15 border-dark-primary/50 text-dark-primary"
+                    : "bg-amber-500/10 border-amber-500/35 text-amber-600 dark:text-amber-400 hover:border-amber-500/70"
+                }`}
               >
-                {t.tasks.yesterdayUnfinished(yesterdayUnfinished.length)}
+                <History className="w-3 h-3 shrink-0" />
+                <span className="tabular-nums">{yesterdayUnfinished.length}</span>
               </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowAdd((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded btn-secondary text-xs transition-colors shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{t.tasks.add}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Floating carry-over popover (zero layout shift on card height) */}
+        {isToday && yesterdayUnfinished.length > 0 && showYesterdayList && (
+          <div
+            ref={yesterdayPopoverRef}
+            className="absolute left-4 right-4 top-12 z-30 rounded-md bg-dark-surface-container-low border border-dark-primary/45 p-2.5 shadow-xl flex flex-col gap-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-dark-on-surface truncate">
+                {t.tasks.yesterdayUnfinished(yesterdayUnfinished.length)}
+              </span>
               <button
                 type="button"
-                onClick={carryAllYesterday}
+                onClick={async () => {
+                  await carryAllYesterday();
+                  setShowYesterdayList(false);
+                }}
                 className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded btn-primary text-[11px] leading-none transition-colors shrink-0"
               >
                 <span>{t.tasks.carryAll}</span>
                 <ArrowRight className="w-3 h-3 shrink-0" />
               </button>
             </div>
-            {showYesterdayList && (
-              <div className="flex flex-col gap-1 pt-1 border-t border-dark-outline-variant">
-                {yesterdayUnfinished.map((yt) => (
-                  <div
-                    key={yt.id}
-                    className="flex items-center justify-between gap-2 text-xs text-dark-on-surface-variant"
+            <div className="flex flex-col gap-1 pt-1.5 border-t border-dark-outline-variant max-h-40 overflow-y-auto custom-scroll pr-0.5">
+              {yesterdayUnfinished.map((yt) => (
+                <div
+                  key={yt.id}
+                  className="flex items-center justify-between gap-2 text-xs text-dark-on-surface-variant py-0.5"
+                >
+                  <span className="truncate">• {yt.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => carryTaskToToday(yt.id)}
+                    className="text-[11px] text-dark-primary hover:underline shrink-0"
                   >
-                    <span className="truncate">• {yt.title}</span>
-                    <button
-                      type="button"
-                      onClick={() => carryTaskToToday(yt.id)}
-                      className="text-[11px] text-dark-primary hover:underline shrink-0"
-                    >
-                      {t.tasks.carryOne}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+                    {t.tasks.carryOne}
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -221,8 +267,9 @@ export function TasksCard() {
           </form>
         )}
 
-        {/* Task List */}
-        <div className="flex flex-col gap-1 min-h-[210px] max-h-[240px] overflow-y-auto custom-scroll pr-1">
+        {/* Task List — fills remaining card height on md+ without stretching grid row */}
+        <div className="relative flex-1 min-h-[210px]">
+          <div className="flex flex-col gap-1 max-h-[260px] md:max-h-none md:absolute md:inset-0 overflow-y-auto custom-scroll pr-1">
           {tasksForSelectedDate.length === 0 ? (
             <p className="text-xs text-dark-outline py-3 text-center">
               {t.tasks.emptyForDate(formatShortDate(selectedDate))}
@@ -350,6 +397,7 @@ export function TasksCard() {
               );
             })
           )}
+          </div>
         </div>
       </div>
     </section>
