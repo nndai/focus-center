@@ -125,7 +125,7 @@ export function TasksCard() {
                 onClick={() => setSelectedDate(todayDate)}
                 className={`h-5 px-1.5 inline-flex items-center justify-center rounded font-mono text-[10px] leading-none border transition-colors ${
                   isToday
-                    ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
+                    ? "bg-dark-primary/15 border-dark-primary/50 text-dark-primary"
                     : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
                 }`}
               >
@@ -166,10 +166,10 @@ export function TasksCard() {
               <button
                 type="button"
                 onClick={carryAllYesterday}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded btn-primary text-[11px] transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded btn-primary text-[11px] leading-none transition-colors shrink-0"
               >
                 <span>{t.tasks.carryAll}</span>
-                <ArrowRight className="w-3 h-3" />
+                <ArrowRight className="w-3 h-3 shrink-0" />
               </button>
             </div>
             {showYesterdayList && (
@@ -283,17 +283,34 @@ export function TasksCard() {
                     {isToggling ? (
                       <Loader2 className="w-4 h-4 text-dark-primary animate-spin shrink-0" />
                     ) : (
-                      <input
-                        type="checkbox"
-                        checked={isDone}
-                        onChange={() => handleToggle(task)}
-                        className="w-4 h-4 rounded-sm bg-dark-surface-container border border-dark-outline text-success focus:ring-dark-primary focus:ring-offset-0 shrink-0 accent-[#22C55E]"
-                      />
+                      <span className="relative inline-flex items-center justify-center shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={isDone}
+                          onChange={() => handleToggle(task)}
+                          className="sr-only peer"
+                        />
+                        <span
+                          className={`w-4 h-4 rounded-[5px] border flex items-center justify-center transition-all duration-200 ease-out peer-focus-visible:ring-2 peer-focus-visible:ring-dark-primary/60 ${
+                            isDone
+                              ? "bg-success border-success text-white shadow-[0_0_8px_rgb(var(--fc-success)/0.45)] scale-100"
+                              : "bg-dark-surface-container border-dark-outline/60 group-hover:border-success/75 group-hover:bg-success/10"
+                          }`}
+                        >
+                          <Check
+                            className={`w-3 h-3 stroke-[3] transition-all duration-200 ease-out ${
+                              isDone
+                                ? "opacity-100 scale-100"
+                                : "opacity-0 scale-50"
+                            }`}
+                          />
+                        </span>
+                      </span>
                     )}
                     <span
-                      className={`text-sm truncate transition-colors ${
+                      className={`text-sm truncate transition-all duration-200 ${
                         isDone
-                          ? "line-through text-dark-outline"
+                          ? "line-through text-dark-outline opacity-65"
                           : "text-dark-on-surface group-hover:text-dark-primary"
                       }`}
                     >

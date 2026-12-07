@@ -396,11 +396,13 @@ export function PomodoroCard() {
       <div className="flex flex-col gap-1.5">
         <div className="relative w-full h-2 rounded-full bg-dark-surface-container-highest p-0.5">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end transition-[width] duration-500 ease-out"
+            className={`h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end transition-[width] duration-500 ease-out ${
+              running || pct > 0 ? "min-w-[6px]" : ""
+            }`}
             style={{ width: `${pct}%` }}
           >
-            {pct > 0 && (
-              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(125,207,255,0.9)]" />
+            {(running || pct > 0) && (
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-700 dark:bg-white shadow-[0_0_6px_rgba(2,132,199,0.65)] dark:shadow-[0_0_6px_rgba(125,207,255,0.9)] shrink-0" />
             )}
           </div>
         </div>

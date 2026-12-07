@@ -72,12 +72,14 @@ export function TelemetryHero() {
   useEffect(() => {
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
-    const barTimer = window.setTimeout(() => setBarsReady(true), 120);
-    return () => {
-      clearInterval(timer);
-      window.clearTimeout(barTimer);
-    };
+    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const barTimer = window.setTimeout(() => setBarsReady(true), 420);
+    return () => window.clearTimeout(barTimer);
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -191,10 +193,10 @@ export function TelemetryHero() {
           </div>
           <div className="relative w-full h-1.5 rounded-full bg-dark-surface-container-highest p-px">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-success relative flex items-center justify-end transition-[width] duration-700 ease-out"
+              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-success relative flex items-center justify-end transition-[width] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{ width: `${barsReady ? yearPct : 0}%` }}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(34,197,94,0.9)]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-700 dark:bg-white shadow-[0_0_6px_rgba(22,163,74,0.65)] dark:shadow-[0_0_6px_rgba(34,197,94,0.9)]" />
             </div>
           </div>
         </div>
@@ -210,10 +212,10 @@ export function TelemetryHero() {
           </div>
           <div className="relative w-full h-1.5 rounded-full bg-dark-surface-container-highest p-px">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end transition-[width] duration-700 delay-100 ease-out"
+              className="h-full rounded-full bg-gradient-to-r from-dark-primary to-dark-tertiary relative flex items-center justify-end transition-[width] duration-1000 delay-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{ width: `${barsReady ? dayPct : 0}%` }}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-dark-on-surface shadow-[0_0_6px_rgba(56,189,248,0.9)]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-700 dark:bg-white shadow-[0_0_6px_rgba(2,132,199,0.65)] dark:shadow-[0_0_6px_rgba(56,189,248,0.9)]" />
             </div>
           </div>
         </div>

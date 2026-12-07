@@ -282,17 +282,17 @@ button:not(:disabled):active {
 }
 
 .fc-orb-center {
-  width: 60vw;
-  height: 60vw;
-  max-width: 720px;
-  max-height: 720px;
+  width: 68vw;
+  height: 68vw;
+  max-width: 820px;
+  max-height: 820px;
   top: 50%;
   left: 50%;
   transform: translate3d(-50%, -50%, 0);
   background: radial-gradient(
     circle,
-    rgb(var(--fc-primary) / 0.16) 0%,
-    rgb(var(--fc-primary) / 0.07) 42%,
+    rgb(var(--fc-primary) / 0.12) 0%,
+    rgb(var(--fc-primary) / 0.05) 42%,
     rgb(var(--fc-primary) / 0) 74%
   );
   animation: pulse-orb-center 16s ease-in-out infinite alternate;
@@ -301,8 +301,8 @@ button:not(:disabled):active {
 html.light .fc-orb-center {
   background: radial-gradient(
     circle,
-    rgb(var(--fc-primary) / 0.11) 0%,
-    rgb(var(--fc-primary) / 0.045) 42%,
+    rgb(var(--fc-primary) / 0.08) 0%,
+    rgb(var(--fc-primary) / 0.035) 42%,
     rgb(var(--fc-primary) / 0) 74%
   );
 }
@@ -326,27 +326,27 @@ html.light .fc-orb-center {
 }
 
 .bento-stagger .bento-card {
-  animation: bento-enter-diagonal 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bento-enter-diagonal 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Mobile / tablet stacked order (top to bottom) */
-.bento-stagger > div:first-child > section.bento-card:nth-of-type(1) { animation-delay: 0ms; }
-.bento-stagger > div:first-child > section.bento-card:nth-of-type(2) { animation-delay: 55ms; }
-.bento-stagger > div:first-child > section.bento-card:nth-of-type(3) { animation-delay: 110ms; }
-.bento-stagger > div:first-child > section.bento-card:nth-of-type(4) { animation-delay: 165ms; }
-.bento-stagger > div:first-child > section.bento-card:nth-of-type(5) { animation-delay: 220ms; }
-.bento-stagger > div:last-child section.bento-card:nth-of-type(1) { animation-delay: 275ms; }
-.bento-stagger > div:last-child section.bento-card:nth-of-type(2) { animation-delay: 330ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(1) { animation-delay: 40ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(2) { animation-delay: 115ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(3) { animation-delay: 190ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(4) { animation-delay: 265ms; }
+.bento-stagger > div:first-child > section.bento-card:nth-of-type(5) { animation-delay: 340ms; }
+.bento-stagger > div:last-child section.bento-card:nth-of-type(1) { animation-delay: 415ms; }
+.bento-stagger > div:last-child section.bento-card:nth-of-type(2) { animation-delay: 490ms; }
 
 /* Desktop 2D bento grid: diagonal wave from top-left to bottom-right */
 @media (min-width: 1024px) {
-  .bento-stagger > div:first-child > section.bento-card:nth-of-type(1) { animation-delay: 0ms; }
-  .bento-stagger > div:first-child > section.bento-card:nth-of-type(2) { animation-delay: 65ms; }
-  .bento-stagger > div:last-child section.bento-card:nth-of-type(1) { animation-delay: 115ms; }
-  .bento-stagger > div:first-child > section.bento-card:nth-of-type(3) { animation-delay: 130ms; }
-  .bento-stagger > div:first-child > section.bento-card:nth-of-type(4) { animation-delay: 150ms; }
-  .bento-stagger > div:first-child > section.bento-card:nth-of-type(5) { animation-delay: 215ms; }
-  .bento-stagger > div:last-child section.bento-card:nth-of-type(2) { animation-delay: 255ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(1) { animation-delay: 40ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(2) { animation-delay: 130ms; }
+  .bento-stagger > div:last-child section.bento-card:nth-of-type(1) { animation-delay: 200ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(3) { animation-delay: 225ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(4) { animation-delay: 260ms; }
+  .bento-stagger > div:first-child > section.bento-card:nth-of-type(5) { animation-delay: 350ms; }
+  .bento-stagger > div:last-child section.bento-card:nth-of-type(2) { animation-delay: 410ms; }
 }
 
 @keyframes progress-grow-y {
@@ -360,7 +360,7 @@ html.light .fc-orb-center {
 
 .progress-bar-grow-y {
   transform-origin: bottom;
-  animation: progress-grow-y 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: progress-grow-y 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
