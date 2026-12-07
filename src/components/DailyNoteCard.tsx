@@ -117,7 +117,7 @@ export function DailyNoteCard() {
               type="button"
               onClick={() => setNoteDate(todayDate)}
               className={`h-5 px-1.5 inline-flex items-center justify-center rounded font-mono text-[10px] leading-none border transition-colors ${isToday
-                  ? "bg-dark-surface-container-high border-dark-primary text-dark-primary"
+                  ? "bg-dark-primary/15 border-dark-primary/50 text-dark-primary"
                   : "bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:border-dark-primary"
                 }`}
             >
@@ -138,7 +138,7 @@ export function DailyNoteCard() {
           className={`font-mono text-[11px] ${saveStatus === "saved"
               ? "text-success"
               : saveStatus === "error"
-                ? "text-red-400"
+                ? "text-red-600 dark:text-red-400"
                 : "text-dark-tertiary"
             }`}
         >

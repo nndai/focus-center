@@ -133,12 +133,18 @@ TUNNEL_NAME="$(env_get TUNNEL_APP_NAME "${APP_DIR}/.env")"; TUNNEL_NAME="${TUNNE
 APP_PORT="$(env_get PORT "${APP_DIR}/.env")"; APP_PORT="${APP_PORT:-3000}"
 
 # Derive a safe per-project boot filename so multiple projects on one phone
-# do not overwrite each other's Termux:Boot hook.
+# do not overwrite each other's Termux:Boot hook. If ~/.termux/boot.d exists
+# (sequential boot orchestrator setup), install into boot.d/ instead of boot/.
 BOOT_NAME="${APP_NAME}"
 if ! [[ "${BOOT_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   BOOT_NAME="focus-center"
 fi
-BOOT_SCRIPT="${HOME}/.termux/boot/${BOOT_NAME}.sh"
+if [ -d "${HOME}/.termux/boot.d" ]; then
+  BOOT_DIR="${HOME}/.termux/boot.d"
+else
+  BOOT_DIR="${HOME}/.termux/boot"
+fi
+BOOT_SCRIPT="${BOOT_DIR}/${BOOT_NAME}.sh"
 
 # ---------------------------------------------------------------------------
 # Autostart on boot (requires the Termux:Boot app)
@@ -146,7 +152,7 @@ BOOT_SCRIPT="${HOME}/.termux/boot/${BOOT_NAME}.sh"
 # APP_DIR is POSIX single-quote escaped; the rest of the boot script is
 # emitted with a single-quoted heredoc so no variable is expanded prematurely.
 # ---------------------------------------------------------------------------
-mkdir -p "${HOME}/.termux/boot"
+mkdir -p "${BOOT_DIR}"
 APP_DIR_ESCAPED="'$(printf '%s' "${APP_DIR}" | sed "s/'/'\\\\''/g")'"
 {
   printf '%s\n' '#!/data/data/com.termux/files/usr/bin/sh'
@@ -171,7 +177,9 @@ run_pm2() {
 }
 
 termux-wake-lock 2>/dev/null || true
-sleep 20
+if [ -z "${BOOT_SEQ:-}" ]; then
+  sleep 20
+fi
 
 cd "${APP_DIR}" || exit 0
 
