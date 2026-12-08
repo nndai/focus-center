@@ -67,6 +67,8 @@ export function YoutubePlayerCard() {
   const [autoplayNonce, setAutoplayNonce] = useState<number>(0);
   const [playMode, setPlayMode] = useState<PlayMode>("once");
   const [origin, setOrigin] = useState<string>("");
+  const [iframeSrcVideoId, setIframeSrcVideoId] = useState<string | null>(null);
+  const [iframeInitialAutoplay, setIframeInitialAutoplay] = useState<boolean>(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [urlInput, setUrlInput] = useState("");
@@ -76,6 +78,10 @@ export function YoutubePlayerCard() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const playlistScrollRef = useRef<HTMLDivElement | null>(null);
   const playlistScrollbarWidth = useScrollbarWidth(playlistScrollRef, modalOpen);
+  const iframeReadyRef = useRef<boolean>(false);
+  const loadedVideoIdRef = useRef<string | null>(null);
+  const lastHandledNonceRef = useRef<number>(0);
+  const pendingLoadRef = useRef<{ videoId: string; autoplay: boolean } | null>(null);
   const endedHandledRef = useRef<boolean>(false);
   const tracksRef = useRef(youtubeTracks);
   tracksRef.current = youtubeTracks;
@@ -148,10 +154,6 @@ export function YoutubePlayerCard() {
   const activeVideoId = overrideVideo?.videoId ?? activeTrack?.video_id ?? null;
   const activeTitle = overrideVideo?.title ?? activeTrack?.title ?? "";
 
-  useEffect(() => {
-    endedHandledRef.current = false;
-  }, [activeVideoId, autoplayNonce]);
-
   const sendYoutubeCommand = useCallback((func: string, args: unknown[] = []) => {
     iframeRef.current?.contentWindow?.postMessage(
       JSON.stringify({ event: "command", func, args }),
@@ -159,9 +161,55 @@ export function YoutubePlayerCard() {
     );
   }, []);
 
+  // Mount the YouTube iframe ONCE with the first available video ID & origin.
+  // Keeping a single live iframe avoids browser autoplay blocks when switching
+  // tracks automatically in background tabs.
+  useEffect(() => {
+    if (!iframeSrcVideoId && activeVideoId && origin) {
+      setIframeSrcVideoId(activeVideoId);
+      setIframeInitialAutoplay(autoplayNonce > 0);
+      loadedVideoIdRef.current = activeVideoId;
+      lastHandledNonceRef.current = autoplayNonce;
+    }
+  }, [iframeSrcVideoId, activeVideoId, origin, autoplayNonce]);
+
+  // Switch videos inside the existing iframe via YouTube postMessage API
+  useEffect(() => {
+    if (!iframeSrcVideoId || !activeVideoId) return;
+    if (
+      activeVideoId === loadedVideoIdRef.current &&
+      autoplayNonce === lastHandledNonceRef.current
+    ) {
+      return;
+    }
+
+    const isSameVideo = activeVideoId === loadedVideoIdRef.current;
+    loadedVideoIdRef.current = activeVideoId;
+    lastHandledNonceRef.current = autoplayNonce;
+    endedHandledRef.current = false;
+
+    if (!iframeReadyRef.current) {
+      pendingLoadRef.current = {
+        videoId: activeVideoId,
+        autoplay: autoplayNonce > 0,
+      };
+      return;
+    }
+
+    if (isSameVideo && autoplayNonce > 0) {
+      sendYoutubeCommand("seekTo", [0, true]);
+      sendYoutubeCommand("playVideo");
+    } else if (autoplayNonce > 0) {
+      sendYoutubeCommand("loadVideoById", [activeVideoId]);
+    } else {
+      sendYoutubeCommand("cueVideoById", [activeVideoId]);
+    }
+  }, [iframeSrcVideoId, activeVideoId, autoplayNonce, sendYoutubeCommand]);
+
   const handleIframeLoad = useCallback(() => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
+    iframeReadyRef.current = true;
     win.postMessage(
       JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
       "https://www.youtube.com"
@@ -174,7 +222,27 @@ export function YoutubePlayerCard() {
       }),
       "https://www.youtube.com"
     );
-  }, []);
+
+    if (pendingLoadRef.current) {
+      const { videoId, autoplay } = pendingLoadRef.current;
+      pendingLoadRef.current = null;
+      sendYoutubeCommand(autoplay ? "loadVideoById" : "cueVideoById", [videoId]);
+    }
+  }, [sendYoutubeCommand]);
+
+  const switchTrackInPlayer = useCallback(
+    (trackId: string, videoId: string) => {
+      const nextNonce = Date.now();
+      loadedVideoIdRef.current = videoId;
+      lastHandledNonceRef.current = nextNonce;
+      endedHandledRef.current = false;
+      setOverrideVideo(null);
+      setSelectedId(trackId);
+      setAutoplayNonce(nextNonce);
+      sendYoutubeCommand("loadVideoById", [videoId]);
+    },
+    [sendYoutubeCommand]
+  );
 
   const handleVideoEnded = useCallback(() => {
     if (playMode === "once") return;
@@ -190,9 +258,7 @@ export function YoutubePlayerCard() {
 
     if (tracks.length === 1) {
       if (overrideVideo) {
-        setOverrideVideo(null);
-        setSelectedId(tracks[0].id);
-        setAutoplayNonce(Date.now());
+        switchTrackInPlayer(tracks[0].id, tracks[0].video_id);
       } else {
         sendYoutubeCommand("seekTo", [0, true]);
         sendYoutubeCommand("playVideo");
@@ -206,9 +272,7 @@ export function YoutubePlayerCard() {
 
     if (playMode === "loop_list") {
       const nextTrack = tracks[(currentIdx + 1) % tracks.length];
-      setOverrideVideo(null);
-      setSelectedId(nextTrack.id);
-      setAutoplayNonce(Date.now());
+      switchTrackInPlayer(nextTrack.id, nextTrack.video_id);
       return;
     }
 
@@ -219,12 +283,10 @@ export function YoutubePlayerCard() {
           : tracks;
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
       if (pick) {
-        setOverrideVideo(null);
-        setSelectedId(pick.id);
-        setAutoplayNonce(Date.now());
+        switchTrackInPlayer(pick.id, pick.video_id);
       }
     }
-  }, [activeTrack?.id, overrideVideo, playMode, sendYoutubeCommand]);
+  }, [activeTrack?.id, overrideVideo, playMode, sendYoutubeCommand, switchTrackInPlayer]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -330,14 +392,13 @@ export function YoutubePlayerCard() {
 
         {/* Compact Direct YouTube Embed */}
         <div className="relative rounded overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest h-52 w-full">
-          {activeVideoId ? (
+          {iframeSrcVideoId ? (
             <iframe
               ref={iframeRef}
-              key={`${activeVideoId}-${autoplayNonce}`}
               onLoad={handleIframeLoad}
-              src={`https://www.youtube.com/embed/${activeVideoId}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1${
-                origin ? `&origin=${encodeURIComponent(origin)}` : ""
-              }${autoplayNonce ? "&autoplay=1" : ""}`}
+              src={`https://www.youtube.com/embed/${iframeSrcVideoId}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(
+                origin
+              )}${iframeInitialAutoplay ? "&autoplay=1" : ""}`}
               title={activeTitle}
               className="block border-0 origin-top-left"
               style={{
