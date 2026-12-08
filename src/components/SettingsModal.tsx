@@ -61,6 +61,7 @@ export function SettingsModal() {
     const prefs = loadThemePrefs();
     setThemeMode(prefs.mode);
     setThemeAccent(prefs.accent);
+    applyThemeToDom(prefs);
   }, []);
 
   function updateTheme(next: ThemePrefs) {
