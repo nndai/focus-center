@@ -23,6 +23,7 @@ export interface AiLimitsConfig {
   guestMaxOutputTokens: number;
   summaryMaxTokens: number;
   maxMemories: number;
+  maxToolCalls: number;
   guestDailyLimit: number;
   guestMaxInputChars: number;
   aiTimeoutMs: number;
@@ -113,6 +114,10 @@ export async function getAppConfig(): Promise<AppConfig> {
     ),
     summaryMaxTokens: readPositiveInt(process.env.AI_SUMMARY_MAX_TOKENS, 400),
     maxMemories: readPositiveInt(process.env.AI_MAX_MEMORIES, 50),
+    maxToolCalls: Math.min(
+      50,
+      readPositiveInt(process.env.AI_MAX_TOOL_CALLS, 10)
+    ),
     guestDailyLimit: readPositiveInt(process.env.GUEST_AI_DAILY_LIMIT, 5),
     guestMaxInputChars: readPositiveInt(
       process.env.GUEST_AI_MAX_INPUT_CHARS,

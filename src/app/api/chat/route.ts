@@ -31,7 +31,6 @@ export const dynamic = "force-dynamic";
 
 const RECENT_HISTORY_WINDOW = 10;
 const SUMMARY_BATCH_THRESHOLD = 6;
-const MAX_TOOL_CALLS_PER_TURN = 10;
 
 function isAbortError(err: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
@@ -522,7 +521,9 @@ export async function POST(request: Request) {
           let totalToolCalls = 0;
 
           // Tool-calling loop with real SSE streaming & graceful stop support
-          for (let round = 0; round < 6; round++) {
+          const maxToolCalls = config.limits.maxToolCalls;
+          const maxRounds = Math.max(6, maxToolCalls);
+          for (let round = 0; round < maxRounds; round++) {
             if (request.signal.aborted) break;
 
             const completion = await client.chat.completions.create(
@@ -615,7 +616,7 @@ export async function POST(request: Request) {
               for (const tc of toolCalls) {
                 // Skip unstarted tools if the user already pressed Stop.
                 if (request.signal.aborted) break;
-                if (totalToolCalls >= MAX_TOOL_CALLS_PER_TURN) {
+                if (totalToolCalls >= maxToolCalls) {
                   messages.push({
                     role: "tool",
                     tool_call_id: tc.id,
