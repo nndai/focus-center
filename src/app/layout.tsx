@@ -23,7 +23,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Focus Center — Personal Workspace",
+  title: "Focus Center",
   description:
     "Minimalist personal focus workspace: daily tasks, weekly calendar, notes, YouTube, Pomodoro, and AI assistant.",
 };
